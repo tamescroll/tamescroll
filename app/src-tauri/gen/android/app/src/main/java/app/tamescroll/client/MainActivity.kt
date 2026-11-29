@@ -89,6 +89,15 @@ class MainActivity : TauriActivity() {
     private const val PROBE_URL = "https://youtu.be/jNQXAC9IVRw?ts_probe=1"
     // Manifest activity-alias that puts YouTube in the app list (1140).
     private const val YOUTUBE_ENTRY = "YouTubeEntry"
+    // The other eight sites' app-list entries (aliases in the manifest,
+    // shipped DISABLED: only the site's own Add button switches one on, so
+    // the drawer never becomes a hub of sites the person didn't ask for).
+    // Without them a launcher that refuses pins (olauncher) left those
+    // sites with no icon at all, and "drag it out of the long-press menu"
+    // was impossible for the five that menu doesn't show (ZV 2026-11-29,
+    // Instagram).
+    private fun entryName(id: String) =
+      if (id == "youtube") YOUTUBE_ENTRY else id.replaceFirstChar { it.uppercase() } + "Entry"
     // Every platform a shortcut or intent may name (lib.rs PLATFORMS).
     private val PLATFORM_IDS = setOf(
       "youtube", "reddit", "x", "tiktok", "instagram", "facebook", "twitch", "linkedin", "pinterest",
@@ -132,7 +141,8 @@ class MainActivity : TauriActivity() {
   private fun platformFromIntent(intent: Intent?): String? {
     // The app-list entry (activity-alias, 1140) carries no extra: the
     // component name it was launched through is the platform.
-    if (intent?.component?.className == "$packageName.$YOUTUBE_ENTRY") return "youtube"
+    val cls = intent?.component?.className
+    PLATFORM_IDS.firstOrNull { cls == "$packageName.${entryName(it)}" }?.let { return it }
     val id = intent?.getStringExtra("ts_platform") ?: return null
     return if (id in PLATFORM_IDS) id else null
   }
@@ -515,24 +525,24 @@ class MainActivity : TauriActivity() {
       }
     }
 
-    private fun entryComponent() =
-      android.content.ComponentName(packageName, "$packageName.$YOUTUBE_ENTRY")
+    private fun entryComponent(id: String) =
+      android.content.ComponentName(packageName, "$packageName.${entryName(id)}")
 
-    private fun entryListed(): Boolean =
-      packageManager.getComponentEnabledSetting(entryComponent()) ==
+    private fun entryListed(id: String): Boolean =
+      packageManager.getComponentEnabledSetting(entryComponent(id)) ==
         android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-    /** The launcher won't pin: put YouTube in the app list instead. Only
-     * YouTube has an entry; the other ids keep the old answer. */
+    /** The launcher won't pin: put the site in the app list instead, as
+     * "Tame for <site>". Every id has an entry since 1152 (YouTube's
+     * since 1140). */
     private fun listInstead(id: String): String {
-      if (id != "youtube") return "unsupported"
       return try {
         packageManager.setComponentEnabledSetting(
-          entryComponent(),
+          entryComponent(id),
           android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
           android.content.pm.PackageManager.DONT_KILL_APP,
         )
-        if (entryListed()) "listed" else "unsupported"
+        if (entryListed(id)) "listed" else "unsupported"
       } catch (e: Throwable) {
         Log.w("TsLinks", "list($id) failed: " + e.message)
         "unsupported"
@@ -541,13 +551,14 @@ class MainActivity : TauriActivity() {
 
     /** Is the platform's shortcut on the home screen, and can this
      * launcher take one at all. Null where the OS will not say.
-     * "listed": the YouTube entry is on in the app list (1140).
+     * "listed": the site's entry is on in the app list (1140; every
+     * site since 1152).
      * "label": the home-screen name shortcuts.xml gives it ("R-Tamed"),
      * so Settings shows the same words the icon will carry. */
     @JavascriptInterface
     fun pinState(id: String?): String {
       val o = JSONObject()
-      try { if (id == "youtube") o.put("listed", entryListed()) } catch (_: Throwable) {}
+      try { if (id != null && id in PLATFORM_IDS) o.put("listed", entryListed(id)) } catch (_: Throwable) {}
       try {
         if (Build.VERSION.SDK_INT >= 26 && id != null) {
           val sm = getSystemService(android.content.pm.ShortcutManager::class.java)

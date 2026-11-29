@@ -906,8 +906,8 @@ function surfaceRow(platformId: string, surface: SurfaceInfo, onChange: () => vo
 const SITE_PIN_WORDS: Record<string, string> = {
   pinned: "On your home screen.",
   requested: "Confirm on the dialog that just opened.",
-  listed: "Added to your app list as \"Tame for YouTube\".",
-  unsupported: "Your launcher doesn't take icons from apps. Long-press the Tame Scroll icon and drag this site out, or try another launcher.",
+  // "listed" is filled in per site by homeIconRow.
+  unsupported: "Your launcher doesn't take icons from apps. Try another launcher.",
   unavailable: "This phone can't add home screen icons.",
   refused: "That didn't work. Try again from this screen.",
 };
@@ -933,16 +933,22 @@ function homeIconRow(platform: Platform): HTMLElement | null {
   add.className = "btn-ghost small";
   add.textContent = "Add";
   const paint = (said?: string) => {
-    let st: { pinned?: boolean; supported?: boolean; label?: string } = {};
+    let st: { pinned?: boolean; supported?: boolean; listed?: boolean; label?: string } = {};
     try { st = JSON.parse(bridge.pinState!(platform.id)); } catch { /* the OS would not say */ }
     const name = st.label || platform.name;
-    add.hidden = st.pinned === true;
-    note.textContent = said ?? (st.pinned ? `"${name}" is on your home screen.` : `Adds "${name}", which opens ${platform.name} here.`);
+    const entry = `"Tame for ${platform.name}"`;
+    // A launcher that refuses pins (olauncher) gets the app-list entry
+    // instead, for every site since 1152; Add has nothing more to do there.
+    const listedOnly = st.listed === true && st.supported === false;
+    add.hidden = st.pinned === true || listedOnly;
+    note.textContent = said ?? (st.pinned ? `"${name}" is on your home screen.`
+      : listedOnly ? `In your app list as ${entry}.`
+      : `Adds "${name}", which opens ${platform.name} here.`);
   };
   add.addEventListener("click", () => {
     let r = "refused";
     try { r = String(bridge.pinNamed!(platform.id, "")); } catch { /* bridge threw */ }
-    paint(SITE_PIN_WORDS[r]);
+    paint(r === "listed" ? `Added to your app list as "Tame for ${platform.name}".` : SITE_PIN_WORDS[r]);
     // The launcher's confirm dialog sits over the page and tells the page
     // nothing when it closes (measured on the emulator: no visibilitychange,
     // the row kept saying "Confirm..." with Add still showing). Ask the OS

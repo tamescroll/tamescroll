@@ -102,6 +102,117 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The other eight sites' app-list entries (1152, ZV 2026-11-29:
+             Instagram could not become an icon on olauncher). DISABLED in
+             the manifest: MainActivity listInstead() switches one on only
+             when the person taps that site's Add and the launcher refuses
+             a pinned shortcut. Same rules as YouTube's: our letter tile,
+             "Tame for <site>", never the site's logo or bare name. -->
+        <activity-alias
+            android:name=".RedditEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_reddit_long"
+            android:icon="@drawable/shortcut_reddit"
+            android:roundIcon="@drawable/shortcut_reddit"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".XEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_x_long"
+            android:icon="@drawable/shortcut_x"
+            android:roundIcon="@drawable/shortcut_x"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".TiktokEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_tiktok_long"
+            android:icon="@drawable/shortcut_tiktok"
+            android:roundIcon="@drawable/shortcut_tiktok"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".InstagramEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_instagram_long"
+            android:icon="@drawable/shortcut_instagram"
+            android:roundIcon="@drawable/shortcut_instagram"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".FacebookEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_facebook_long"
+            android:icon="@drawable/shortcut_facebook"
+            android:roundIcon="@drawable/shortcut_facebook"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".TwitchEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_twitch_long"
+            android:icon="@drawable/shortcut_twitch"
+            android:roundIcon="@drawable/shortcut_twitch"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".LinkedinEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_linkedin_long"
+            android:icon="@drawable/shortcut_linkedin"
+            android:roundIcon="@drawable/shortcut_linkedin"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".PinterestEntry"
+            android:targetActivity=".MainActivity"
+            android:label="@string/shortcut_pinterest_long"
+            android:icon="@drawable/shortcut_pinterest"
+            android:roundIcon="@drawable/shortcut_pinterest"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <provider
           android:name="androidx.core.content.FileProvider"
           android:authorities="${applicationId}.fileprovider"
