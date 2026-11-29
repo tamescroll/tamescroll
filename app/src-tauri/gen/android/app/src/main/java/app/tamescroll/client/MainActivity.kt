@@ -89,6 +89,15 @@ class MainActivity : TauriActivity() {
     private const val PROBE_URL = "https://youtu.be/jNQXAC9IVRw?ts_probe=1"
     // Manifest activity-alias that puts YouTube in the app list (1140).
     private const val YOUTUBE_ENTRY = "YouTubeEntry"
+    // The other eight sites' app-list entries (aliases in the manifest,
+    // shipped DISABLED: only the site's own Add button switches one on, so
+    // the drawer never becomes a hub of sites the person didn't ask for).
+    // Without them a launcher that refuses pins (olauncher) left those
+    // sites with no icon at all, and "drag it out of the long-press menu"
+    // was impossible for the five that menu doesn't show (ZV 2026-11-29,
+    // Instagram).
+    private fun entryName(id: String) =
+      if (id == "youtube") YOUTUBE_ENTRY else id.replaceFirstChar { it.uppercase() } + "Entry"
     // Every platform a shortcut or intent may name (lib.rs PLATFORMS).
     private val PLATFORM_IDS = setOf(
       "youtube", "reddit", "x", "tiktok", "instagram", "facebook", "twitch", "linkedin", "pinterest",
@@ -132,7 +141,8 @@ class MainActivity : TauriActivity() {
   private fun platformFromIntent(intent: Intent?): String? {
     // The app-list entry (activity-alias, 1140) carries no extra: the
     // component name it was launched through is the platform.
-    if (intent?.component?.className == "$packageName.$YOUTUBE_ENTRY") return "youtube"
+    val cls = intent?.component?.className
+    PLATFORM_IDS.firstOrNull { cls == "$packageName.${entryName(it)}" }?.let { return it }
     val id = intent?.getStringExtra("ts_platform") ?: return null
     return if (id in PLATFORM_IDS) id else null
   }
@@ -144,9 +154,42 @@ class MainActivity : TauriActivity() {
   // same whitelist the manifest claims, and anything else is refused --
   // an external intent may pick a page on a platform we ship, never
   // steer the webview somewhere arbitrary.
+  //
+  // EVERY SITE'S LINKS (1152, ZV 2026-11-29: "there was no way to set
+  // insta to open in tame scroll ... we just have it for yt"). Keep this
+  // map, the manifest's VIEW filters and lib.rs link_host_belongs() the
+  // same set: the Rust test links_we_claim_are_links_we_open reads both
+  // files and fails on any host one of them lacks.
   private val linkHosts = mapOf(
     "youtube.com" to "youtube", "www.youtube.com" to "youtube",
     "m.youtube.com" to "youtube", "youtu.be" to "youtube",
+    "reddit.com" to "reddit", "www.reddit.com" to "reddit",
+    "old.reddit.com" to "reddit", "m.reddit.com" to "reddit",
+    "x.com" to "x", "www.x.com" to "x", "mobile.x.com" to "x",
+    "twitter.com" to "x", "www.twitter.com" to "x", "mobile.twitter.com" to "x",
+    "tiktok.com" to "tiktok", "www.tiktok.com" to "tiktok", "m.tiktok.com" to "tiktok",
+    "vm.tiktok.com" to "tiktok", "vt.tiktok.com" to "tiktok",
+    "instagram.com" to "instagram", "www.instagram.com" to "instagram", "m.instagram.com" to "instagram",
+    "facebook.com" to "facebook", "www.facebook.com" to "facebook", "m.facebook.com" to "facebook",
+    "twitch.tv" to "twitch", "www.twitch.tv" to "twitch", "m.twitch.tv" to "twitch",
+    "linkedin.com" to "linkedin", "www.linkedin.com" to "linkedin",
+    "pinterest.com" to "pinterest", "www.pinterest.com" to "pinterest",
+  )
+
+  // Each site's own app, whose claim on its links has to be switched off
+  // before Android hands them to us (1108, measured with YouTube). Only
+  // these packages' Open-by-default pages may be opened by the bridge,
+  // and the manifest's <queries> lists them so the OS lets us see them.
+  private val sitePackages = mapOf(
+    "youtube" to listOf(YOUTUBE_PKG),
+    "reddit" to listOf("com.reddit.frontpage"),
+    "x" to listOf("com.twitter.android"),
+    "tiktok" to listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"),
+    "instagram" to listOf("com.instagram.android"),
+    "facebook" to listOf("com.facebook.katana"),
+    "twitch" to listOf("tv.twitch.android.app"),
+    "linkedin" to listOf("com.linkedin.android"),
+    "pinterest" to listOf("com.pinterest"),
   )
 
   private fun urlFromIntent(intent: Intent?): Uri? {
@@ -401,7 +444,39 @@ class MainActivity : TauriActivity() {
 
     private fun allowedPkg(pkg: String?): String? =
       if (pkg == null || pkg == packageName) packageName
-      else if (pkg == YOUTUBE_PKG) YOUTUBE_PKG else null
+      else if (sitePackages.values.any { pkg in it }) pkg else null
+
+    private fun installed(pkg: String): Boolean = try {
+      packageManager.getPackageInfo(pkg, 0); true
+    } catch (_: Throwable) { false }
+
+    /** One site's links, for its row in Settings -> Sites (1152):
+     * "app": the site's own app that is installed, or null;
+     * "appTakes": that app still claims the links (null: the OS won't say);
+     * "ours": every one of the site's hosts is switched on for us (null:
+     * the OS won't say, below Android 12). Never guessed. */
+    @JavascriptInterface
+    fun siteLinks(id: String?): String {
+      val o = JSONObject()
+      val hosts = linkHosts.filterValues { it == id }.keys
+      if (id == null || hosts.isEmpty()) return o.toString()
+      val app = sitePackages[id].orEmpty().firstOrNull { installed(it) }
+      o.put("app", app ?: JSONObject.NULL)
+      if (Build.VERSION.SDK_INT >= 31) {
+        val dvm = getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java)
+        try {
+          val st = dvm.getDomainVerificationUserState(packageName)
+          if (st != null) o.put("ours", st.isLinkHandlingAllowed &&
+            hosts.all { (st.hostToStateMap[it] ?: 0) > 0 })
+        } catch (e: Throwable) { Log.w("TsLinks", "siteLinks(ours): " + e.message) }
+        if (app != null) try {
+          val st = dvm.getDomainVerificationUserState(app)
+          if (st != null) o.put("appTakes", st.isLinkHandlingAllowed &&
+            hosts.any { (st.hostToStateMap[it] ?: 0) > 0 })
+        } catch (e: Throwable) { Log.w("TsLinks", "siteLinks($app): " + e.message) }
+      }
+      return o.toString()
+    }
 
     private fun launch(intent: Intent, what: String) {
       try { startActivity(intent) } catch (e: Throwable) {
@@ -409,7 +484,8 @@ class MainActivity : TauriActivity() {
       }
     }
 
-    /** Open-by-default page for our package (pkg null) or YouTube. */
+    /** Open-by-default page for our package (pkg null) or one site's
+     * own app (sitePackages). */
     @JavascriptInterface
     fun openDefaultApps(pkg: String?) {
       val target = allowedPkg(pkg) ?: return
@@ -515,24 +591,24 @@ class MainActivity : TauriActivity() {
       }
     }
 
-    private fun entryComponent() =
-      android.content.ComponentName(packageName, "$packageName.$YOUTUBE_ENTRY")
+    private fun entryComponent(id: String) =
+      android.content.ComponentName(packageName, "$packageName.${entryName(id)}")
 
-    private fun entryListed(): Boolean =
-      packageManager.getComponentEnabledSetting(entryComponent()) ==
+    private fun entryListed(id: String): Boolean =
+      packageManager.getComponentEnabledSetting(entryComponent(id)) ==
         android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 
-    /** The launcher won't pin: put YouTube in the app list instead. Only
-     * YouTube has an entry; the other ids keep the old answer. */
+    /** The launcher won't pin: put the site in the app list instead, as
+     * "Tame for <site>". Every id has an entry since 1152 (YouTube's
+     * since 1140). */
     private fun listInstead(id: String): String {
-      if (id != "youtube") return "unsupported"
       return try {
         packageManager.setComponentEnabledSetting(
-          entryComponent(),
+          entryComponent(id),
           android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
           android.content.pm.PackageManager.DONT_KILL_APP,
         )
-        if (entryListed()) "listed" else "unsupported"
+        if (entryListed(id)) "listed" else "unsupported"
       } catch (e: Throwable) {
         Log.w("TsLinks", "list($id) failed: " + e.message)
         "unsupported"
@@ -541,13 +617,14 @@ class MainActivity : TauriActivity() {
 
     /** Is the platform's shortcut on the home screen, and can this
      * launcher take one at all. Null where the OS will not say.
-     * "listed": the YouTube entry is on in the app list (1140).
+     * "listed": the site's entry is on in the app list (1140; every
+     * site since 1152).
      * "label": the home-screen name shortcuts.xml gives it ("R-Tamed"),
      * so Settings shows the same words the icon will carry. */
     @JavascriptInterface
     fun pinState(id: String?): String {
       val o = JSONObject()
-      try { if (id == "youtube") o.put("listed", entryListed()) } catch (_: Throwable) {}
+      try { if (id != null && id in PLATFORM_IDS) o.put("listed", entryListed(id)) } catch (_: Throwable) {}
       try {
         if (Build.VERSION.SDK_INT >= 26 && id != null) {
           val sm = getSystemService(android.content.pm.ShortcutManager::class.java)

@@ -1376,6 +1376,23 @@ pub(crate) fn link_host_belongs(platform: &str, host: &str) -> bool {
             h.as_str(),
             "youtube.com" | "www.youtube.com" | "m.youtube.com" | "youtu.be"
         ),
+        // 1152: every site's links (ZV 2026-11-29). The same hosts as the
+        // manifest's VIEW filters and MainActivity linkHosts; the test
+        // links_we_claim_are_links_we_open holds the three together.
+        "reddit" => matches!(h.as_str(), "reddit.com" | "www.reddit.com" | "old.reddit.com" | "m.reddit.com"),
+        "x" => matches!(
+            h.as_str(),
+            "x.com" | "www.x.com" | "mobile.x.com" | "twitter.com" | "www.twitter.com" | "mobile.twitter.com"
+        ),
+        "tiktok" => matches!(
+            h.as_str(),
+            "tiktok.com" | "www.tiktok.com" | "m.tiktok.com" | "vm.tiktok.com" | "vt.tiktok.com"
+        ),
+        "instagram" => matches!(h.as_str(), "instagram.com" | "www.instagram.com" | "m.instagram.com"),
+        "facebook" => matches!(h.as_str(), "facebook.com" | "www.facebook.com" | "m.facebook.com"),
+        "twitch" => matches!(h.as_str(), "twitch.tv" | "www.twitch.tv" | "m.twitch.tv"),
+        "linkedin" => matches!(h.as_str(), "linkedin.com" | "www.linkedin.com"),
+        "pinterest" => matches!(h.as_str(), "pinterest.com" | "www.pinterest.com"),
         _ => false,
     }
 }
@@ -2986,9 +3003,51 @@ mod tests {
         for h in ["youtube.com.evil.example", "notyoutube.com", "example.com", ""] {
             assert!(!link_host_belongs("youtube", h), "{h} must be refused");
         }
-        // No other platform accepts links yet; the manifest claims none.
-        assert!(!link_host_belongs("reddit", "www.reddit.com"));
+        // A link may pick the page, never the platform: another site's
+        // host must not steer a tile (1152 opened links for all nine).
+        assert!(link_host_belongs("reddit", "www.reddit.com"));
+        assert!(link_host_belongs("instagram", "www.instagram.com"));
+        assert!(!link_host_belongs("reddit", "youtube.com"));
+        assert!(!link_host_belongs("instagram", "instagram.com.evil.example"));
         assert!(!link_host_belongs("nope", "youtube.com"));
+    }
+
+    /// THE THREE LISTS OF LINK HOSTS ARE ONE LIST. The manifest decides
+    /// which links Android offers us, MainActivity linkHosts decides which
+    /// tile a link opens, and link_host_belongs decides whether open_platform
+    /// honours it. A host in the manifest but missing from either of the
+    /// others is a link we take from the person's chat app and then drop.
+    #[test]
+    fn links_we_claim_are_links_we_open() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("gen/android/app/src/main");
+        let manifest = std::fs::read_to_string(root.join("AndroidManifest.xml")).unwrap();
+        let kotlin = std::fs::read_to_string(root.join("java/app/tamescroll/client/MainActivity.kt")).unwrap();
+        let claimed: Vec<&str> = manifest
+            .split("android:host=\"")
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap())
+            .collect();
+        assert!(claimed.len() >= 30, "manifest hosts not found: {claimed:?}");
+        let block = kotlin.split("private val linkHosts = mapOf(").nth(1).unwrap();
+        let block = block.split("\n  )").next().unwrap();
+        let mapped: Vec<(String, String)> = block
+            .split(" to ")
+            .collect::<Vec<_>>()
+            .windows(2)
+            .map(|w| {
+                let host = w[0].rsplit('"').nth(1).unwrap().to_string();
+                let id = w[1].split('"').nth(1).unwrap().to_string();
+                (host, id)
+            })
+            .collect();
+        assert_eq!(mapped.len(), claimed.len(), "linkHosts {mapped:?} vs manifest {claimed:?}");
+        for host in &claimed {
+            let (_, id) = mapped
+                .iter()
+                .find(|(h, _)| h == host)
+                .unwrap_or_else(|| panic!("{host} is claimed in the manifest but not in MainActivity linkHosts"));
+            assert!(link_host_belongs(id, host), "{host} opens the {id} tile but link_host_belongs refuses it");
+        }
     }
 
     /// Android opens m.youtube.com directly instead of taking YouTube's
