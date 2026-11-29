@@ -154,9 +154,42 @@ class MainActivity : TauriActivity() {
   // same whitelist the manifest claims, and anything else is refused --
   // an external intent may pick a page on a platform we ship, never
   // steer the webview somewhere arbitrary.
+  //
+  // EVERY SITE'S LINKS (1152, ZV 2026-11-29: "there was no way to set
+  // insta to open in tame scroll ... we just have it for yt"). Keep this
+  // map, the manifest's VIEW filters and lib.rs link_host_belongs() the
+  // same set: the Rust test links_we_claim_are_links_we_open reads both
+  // files and fails on any host one of them lacks.
   private val linkHosts = mapOf(
     "youtube.com" to "youtube", "www.youtube.com" to "youtube",
     "m.youtube.com" to "youtube", "youtu.be" to "youtube",
+    "reddit.com" to "reddit", "www.reddit.com" to "reddit",
+    "old.reddit.com" to "reddit", "m.reddit.com" to "reddit",
+    "x.com" to "x", "www.x.com" to "x", "mobile.x.com" to "x",
+    "twitter.com" to "x", "www.twitter.com" to "x", "mobile.twitter.com" to "x",
+    "tiktok.com" to "tiktok", "www.tiktok.com" to "tiktok", "m.tiktok.com" to "tiktok",
+    "vm.tiktok.com" to "tiktok", "vt.tiktok.com" to "tiktok",
+    "instagram.com" to "instagram", "www.instagram.com" to "instagram", "m.instagram.com" to "instagram",
+    "facebook.com" to "facebook", "www.facebook.com" to "facebook", "m.facebook.com" to "facebook",
+    "twitch.tv" to "twitch", "www.twitch.tv" to "twitch", "m.twitch.tv" to "twitch",
+    "linkedin.com" to "linkedin", "www.linkedin.com" to "linkedin",
+    "pinterest.com" to "pinterest", "www.pinterest.com" to "pinterest",
+  )
+
+  // Each site's own app, whose claim on its links has to be switched off
+  // before Android hands them to us (1108, measured with YouTube). Only
+  // these packages' Open-by-default pages may be opened by the bridge,
+  // and the manifest's <queries> lists them so the OS lets us see them.
+  private val sitePackages = mapOf(
+    "youtube" to listOf(YOUTUBE_PKG),
+    "reddit" to listOf("com.reddit.frontpage"),
+    "x" to listOf("com.twitter.android"),
+    "tiktok" to listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill"),
+    "instagram" to listOf("com.instagram.android"),
+    "facebook" to listOf("com.facebook.katana"),
+    "twitch" to listOf("tv.twitch.android.app"),
+    "linkedin" to listOf("com.linkedin.android"),
+    "pinterest" to listOf("com.pinterest"),
   )
 
   private fun urlFromIntent(intent: Intent?): Uri? {
@@ -411,7 +444,39 @@ class MainActivity : TauriActivity() {
 
     private fun allowedPkg(pkg: String?): String? =
       if (pkg == null || pkg == packageName) packageName
-      else if (pkg == YOUTUBE_PKG) YOUTUBE_PKG else null
+      else if (sitePackages.values.any { pkg in it }) pkg else null
+
+    private fun installed(pkg: String): Boolean = try {
+      packageManager.getPackageInfo(pkg, 0); true
+    } catch (_: Throwable) { false }
+
+    /** One site's links, for its row in Settings -> Sites (1152):
+     * "app": the site's own app that is installed, or null;
+     * "appTakes": that app still claims the links (null: the OS won't say);
+     * "ours": every one of the site's hosts is switched on for us (null:
+     * the OS won't say, below Android 12). Never guessed. */
+    @JavascriptInterface
+    fun siteLinks(id: String?): String {
+      val o = JSONObject()
+      val hosts = linkHosts.filterValues { it == id }.keys
+      if (id == null || hosts.isEmpty()) return o.toString()
+      val app = sitePackages[id].orEmpty().firstOrNull { installed(it) }
+      o.put("app", app ?: JSONObject.NULL)
+      if (Build.VERSION.SDK_INT >= 31) {
+        val dvm = getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java)
+        try {
+          val st = dvm.getDomainVerificationUserState(packageName)
+          if (st != null) o.put("ours", st.isLinkHandlingAllowed &&
+            hosts.all { (st.hostToStateMap[it] ?: 0) > 0 })
+        } catch (e: Throwable) { Log.w("TsLinks", "siteLinks(ours): " + e.message) }
+        if (app != null) try {
+          val st = dvm.getDomainVerificationUserState(app)
+          if (st != null) o.put("appTakes", st.isLinkHandlingAllowed &&
+            hosts.any { (st.hostToStateMap[it] ?: 0) > 0 })
+        } catch (e: Throwable) { Log.w("TsLinks", "siteLinks($app): " + e.message) }
+      }
+      return o.toString()
+    }
 
     private fun launch(intent: Intent, what: String) {
       try { startActivity(intent) } catch (e: Throwable) {
@@ -419,7 +484,8 @@ class MainActivity : TauriActivity() {
       }
     }
 
-    /** Open-by-default page for our package (pkg null) or YouTube. */
+    /** Open-by-default page for our package (pkg null) or one site's
+     * own app (sitePackages). */
     @JavascriptInterface
     fun openDefaultApps(pkg: String?) {
       val target = allowedPkg(pkg) ?: return

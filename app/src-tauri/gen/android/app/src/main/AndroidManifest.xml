@@ -14,6 +14,18 @@
          is needed for both; no other package is ever queried. -->
     <queries>
         <package android:name="com.google.android.youtube" />
+        <!-- 1152: each site's own app, so Settings -> Sites can tell
+             whether it still takes that site's links (MainActivity
+             sitePackages). -->
+        <package android:name="com.reddit.frontpage" />
+        <package android:name="com.twitter.android" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="tv.twitch.android.app" />
+        <package android:name="com.linkedin.android" />
+        <package android:name="com.pinterest" />
     </queries>
 
     <application
@@ -60,6 +72,97 @@
                 <data android:host="www.youtube.com" />
                 <data android:host="m.youtube.com" />
                 <data android:host="youtu.be" />
+            </intent-filter>
+            <!-- 1152: THE OTHER EIGHT SITES' LINKS (ZV 2026-11-29: "there
+                 was no way to set insta to open in tame scroll"). One
+                 filter per site so Open by default lists each site's hosts
+                 together. Same deal as YouTube's: no autoVerify, the person
+                 switches them on once (Settings -> Sites -> the site ->
+                 Links). Keep in step with MainActivity linkHosts and
+                 lib.rs link_host_belongs; a Rust test reads all three. -->
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="reddit.com" />
+                <data android:host="www.reddit.com" />
+                <data android:host="old.reddit.com" />
+                <data android:host="m.reddit.com" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="x.com" />
+                <data android:host="www.x.com" />
+                <data android:host="mobile.x.com" />
+                <data android:host="twitter.com" />
+                <data android:host="www.twitter.com" />
+                <data android:host="mobile.twitter.com" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="tiktok.com" />
+                <data android:host="www.tiktok.com" />
+                <data android:host="m.tiktok.com" />
+                <data android:host="vm.tiktok.com" />
+                <data android:host="vt.tiktok.com" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="instagram.com" />
+                <data android:host="www.instagram.com" />
+                <data android:host="m.instagram.com" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="facebook.com" />
+                <data android:host="www.facebook.com" />
+                <data android:host="m.facebook.com" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="twitch.tv" />
+                <data android:host="www.twitch.tv" />
+                <data android:host="m.twitch.tv" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="linkedin.com" />
+                <data android:host="www.linkedin.com" />
+            </intent-filter>
+            <intent-filter android:label="@string/main_activity_title">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="pinterest.com" />
+                <data android:host="www.pinterest.com" />
             </intent-filter>
             <!-- Share-sheet target. Works with NO default-app setting:
                  YouTube -> Share -> tamescroll, or a chat link shared.
