@@ -906,8 +906,8 @@ function surfaceRow(platformId: string, surface: SurfaceInfo, onChange: () => vo
 const SITE_PIN_WORDS: Record<string, string> = {
   pinned: "On your home screen.",
   requested: "Confirm on the dialog that just opened.",
-  listed: "Added to your app list as \"Tame for YouTube\".",
-  unsupported: "Your launcher doesn't take icons from apps. Long-press the Tame Scroll icon and drag this site out, or try another launcher.",
+  // "listed" is filled in per site by homeIconRow.
+  unsupported: "Your launcher doesn't take icons from apps. Try another launcher.",
   unavailable: "This phone can't add home screen icons.",
   refused: "That didn't work. Try again from this screen.",
 };
@@ -933,16 +933,22 @@ function homeIconRow(platform: Platform): HTMLElement | null {
   add.className = "btn-ghost small";
   add.textContent = "Add";
   const paint = (said?: string) => {
-    let st: { pinned?: boolean; supported?: boolean; label?: string } = {};
+    let st: { pinned?: boolean; supported?: boolean; listed?: boolean; label?: string } = {};
     try { st = JSON.parse(bridge.pinState!(platform.id)); } catch { /* the OS would not say */ }
     const name = st.label || platform.name;
-    add.hidden = st.pinned === true;
-    note.textContent = said ?? (st.pinned ? `"${name}" is on your home screen.` : `Adds "${name}", which opens ${platform.name} here.`);
+    const entry = `"Tame for ${platform.name}"`;
+    // A launcher that refuses pins (olauncher) gets the app-list entry
+    // instead, for every site since 1152; Add has nothing more to do there.
+    const listedOnly = st.listed === true && st.supported === false;
+    add.hidden = st.pinned === true || listedOnly;
+    note.textContent = said ?? (st.pinned ? `"${name}" is on your home screen.`
+      : listedOnly ? `In your app list as ${entry}.`
+      : `Adds "${name}", which opens ${platform.name} here.`);
   };
   add.addEventListener("click", () => {
     let r = "refused";
     try { r = String(bridge.pinNamed!(platform.id, "")); } catch { /* bridge threw */ }
-    paint(SITE_PIN_WORDS[r]);
+    paint(r === "listed" ? `Added to your app list as "Tame for ${platform.name}".` : SITE_PIN_WORDS[r]);
     // The launcher's confirm dialog sits over the page and tells the page
     // nothing when it closes (measured on the emulator: no visibilitychange,
     // the row kept saying "Confirm..." with Add still showing). Ask the OS
@@ -963,6 +969,71 @@ function homeIconRow(platform: Platform): HTMLElement | null {
   return row;
 }
 
+// EVERY SITE'S LINKS (1152, ZV 2026-11-29: "there was no way to set insta
+// to open in tame scroll ... we just have it for yt"). YouTube keeps its
+// own walk-through (the Links view); every other site gets the same two
+// switches in its own section: its app's links off, ours on. State is
+// what the OS says (siteLinks), never guessed; the row re-reads it when
+// the person comes back from a system page.
+const linkRowPainters = new Set<() => void>();
+
+function siteLinksRow(platform: Platform): HTMLElement | null {
+  const bridge = (window as unknown as { TsLinks?: LinksBridge }).TsLinks;
+  if (platform.id === "youtube" || !bridge?.siteLinks) return null;
+  const row = document.createElement("div");
+  row.className = "row home-icon-row";
+  const icon = document.createElement("span");
+  icon.className = "row-ic";
+  icon.setAttribute("aria-hidden", "true");
+  icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+  const text = document.createElement("div");
+  text.className = "grow";
+  const label = document.createElement("div");
+  label.className = "row-title";
+  label.textContent = `Open ${platform.name} links here`;
+  const note = document.createElement("p");
+  note.className = "row-sub";
+  const buttons = document.createElement("div");
+  buttons.className = "row-btns";
+  const appBtn = document.createElement("button");
+  appBtn.type = "button";
+  appBtn.className = "btn-ghost small";
+  appBtn.textContent = `${platform.name} app`;
+  const oursBtn = document.createElement("button");
+  oursBtn.type = "button";
+  oursBtn.className = "btn-ghost small";
+  oursBtn.textContent = "Tame Scroll";
+  let app: string | null = null;
+  const paint = () => {
+    let st: { app?: string | null; appTakes?: boolean; ours?: boolean } = {};
+    try { st = JSON.parse(bridge.siteLinks!(platform.id)); } catch { /* the OS would not say */ }
+    app = st.app ?? null;
+    const appDone = !app || st.appTakes === false;
+    const oursDone = st.ours === true;
+    appBtn.hidden = appDone;
+    oursBtn.hidden = oursDone;
+    if (appDone && oursDone) {
+      note.textContent = `${platform.name} links from chats and mail open here.`;
+    } else if (!appDone) {
+      note.textContent = `First turn off the ${platform.name} app's links: choose In your browser, or switch Open supported links off. Then turn ours on.`;
+    } else {
+      note.textContent = `Turn ours on: keep In the app, tap Add link, and tick the ${platform.name} addresses.`;
+    }
+  };
+  appBtn.addEventListener("click", () => {
+    try { if (app) bridge.openDefaultApps(app); } catch { note.textContent = "That page wouldn't open. Find it under Settings, Apps."; }
+  });
+  oursBtn.addEventListener("click", () => {
+    try { bridge.openDefaultApps(null); } catch { note.textContent = "That page wouldn't open. Find it under Settings, Apps."; }
+  });
+  paint();
+  linkRowPainters.add(paint);
+  text.append(label, note);
+  buttons.append(appBtn, oursBtn);
+  row.append(icon, text, buttons);
+  return row;
+}
+
 // A site's letter on its own small tile, as on home.
 function siteGlyph(letter: string, tint?: string): HTMLElement {
   const g = document.createElement("span");
@@ -975,6 +1046,7 @@ function siteGlyph(letter: string, tint?: string): HTMLElement {
 
 async function renderBringBack(readyPlatforms: Platform[]) {
   bringBack.textContent = "";
+  linkRowPainters.clear();
   if (!readyPlatforms.length) {
     const hint = document.createElement("p");
     hint.className = "section-hint";
@@ -1034,11 +1106,14 @@ async function renderBringBack(readyPlatforms: Platform[]) {
         g.list.forEach((surface) => body.append(surfaceRow(platform.id, surface, count)));
       });
       const home = homeIconRow(platform);
-      if (home) {
+      const links = siteLinksRow(platform);
+      if (home || links) {
         const head = document.createElement("p");
         head.className = "rows-group";
-        head.textContent = "Shortcut";
-        body.append(head, home);
+        head.textContent = links ? "Shortcut and links" : "Shortcut";
+        body.append(head);
+        if (home) body.append(home);
+        if (links) body.append(links);
       }
       details.append(body);
       bringBack.append(details);
@@ -1898,6 +1973,7 @@ type LinksBridge = {
   pinShortcut(id: string): string;
   pinNamed?(id: string, name: string): string;
   pinState?(id: string): string;
+  siteLinks?(id: string): string;
   state(): string;
 };
 type PkgLinkState = { allowed?: boolean; hosts?: Record<string, number> };
@@ -2074,7 +2150,10 @@ document.addEventListener("visibilitychange", () => {
     renderJumpBack();
     renderWeekStat();
   }
-  if (!views.settings.hidden) renderLinksCard();
+  if (!views.settings.hidden) {
+    renderLinksCard();
+    linkRowPainters.forEach((paint) => paint());
+  }
 });
 document.querySelector<HTMLButtonElement>("#links-done")!.addEventListener("click", () => linksReturn());
 document.querySelector<HTMLButtonElement>("#links-back")!.addEventListener("click", () => linksReturn());
