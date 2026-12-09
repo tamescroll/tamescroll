@@ -18,3 +18,7 @@ linkedin.com##aside:has(a[href*="/news/"])
 !surface: promoted Promoted and upsells
 linkedin.com##a[href^="https://www.linkedin.com/premium/"]
 linkedin.com##a[href^="/premium/"]
+! The top bar's "Try Premium for 0" is now a div[role=button], no href;
+! its only stable hook is the premium chip icon's id.
+! [live] 2026-12-09, signed in, desktop Chrome.
+linkedin.com##[role="button"]:has(svg[id^="premium-chip"])

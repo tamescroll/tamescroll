@@ -25,14 +25,24 @@ m.twitch.tv##main div[role="list"]:has([class*="shelfItems--"])
 
 !surface: side_recs Recommended channels
 ! Side bar cards Twitch picks for you; followed channels stay.
-twitch.tv##[data-test-selector="recommended-channel"]
+! Twitch's own atomic class now sets display:flex !important at the same
+! specificity and wins, so the selector repeats its attribute to outrank it.
+! [live] 2026-12-09, signed out: 10 cards shown -> 0.
+twitch.tv##[data-test-selector="recommended-channel"][data-test-selector]
 
 !surface: browse Browse menu
 twitch.tv##[data-a-target="browse-link"]
 
 !surface: promoted Promoted and upsells
 twitch.tv##[data-a-target="prime-offers-icon"]
+! Its red count badge ("31") sits beside the icon, not inside it, and stayed
+! on screen; hide the box that holds both. [live] 2026-12-09, signed out.
+twitch.tv##div:has(> div > div > div > [data-test-selector="test_selector_prime_tracking_button_wrapper"])
 twitch.tv##[class*="upsell-bottom-banner"]
+! Signed out, the purple "Join the Twitch community" sign-up bar is the
+! page's only footer, with one Sign Up button and no other hook.
+! [live] 2026-12-09, signed out, desktop Chrome.
+twitch.tv##footer:has(button [data-a-target="tw-core-button-label-text"])
 
 !surface: mobile_nags App install nags
 ! m.twitch.tv (the app's phone pages), signed out 2026-11-24: the "Open

@@ -14,6 +14,12 @@
 !surface: explore Explore
 pinterest.com##[data-test-id="ideas-tab"]
 pinterest.com##[data-test-id="ideas-link"]
+! Signed in, the side nav's Explore (/ideas) is "today-tab", inside a
+! vertical-nav-icon box whose parent also holds its red "new" dot; hide the
+! parent so neither the icon, the dot nor a gap is left.
+! [live] 2026-12-09, in.pinterest.com signed in, desktop Chrome.
+pinterest.com##div:has(> [data-test-id="vertical-nav-icon"] [data-test-id="today-tab"])
+pinterest.com##[data-test-id="today-tab"]
 pinterest.com##[data-test-id="ideas-root-category-tabs-scroll"]
 pinterest.com##[data-test-id="tier1-pin-feed"]
 
