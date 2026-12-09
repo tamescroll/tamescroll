@@ -77,6 +77,18 @@ const SIGNED_OUT_ONLY = [
 // to get the best experience" card (2026-12-09).
 const SIGN_IN_DIALOG = '[data-test-id="giftWrap"]';
 
+// A dialog asks you to sign in when it holds a sign-in link or field, or
+// buttons named only Log in / Sign up: Instagram's "See photos, videos and
+// more from <account>" dialog dropped its last links (2026-12-09, a
+// profile, signed out) and now carries just Close, Sign up and Log In.
+function asksToSignIn(d) {
+  if (d.querySelector(ASKS_TO_SIGN_IN) || d.matches(SIGN_IN_DIALOG)) return true;
+  for (const b of d.querySelectorAll('button, [role="button"]')) {
+    if (SIGN_IN_CONTROL.test((b.textContent || '').trim())) return true;
+  }
+  return false;
+}
+
 function signedIn() {
   if (document.querySelector(SIGNED_IN)) return true;
   for (const s of SIGNED_OUT_ONLY) {
@@ -148,7 +160,7 @@ function sweep() {
   if (!document.querySelector('[role="main"], main, shreddit-app')) return;
   const userOpened = performance.now() - lastInput < USER_OPENED_MS;
   for (const d of document.querySelectorAll('[role="dialog"], dialog, [data-testid="sheetDialog"]')) {
-    if (d.dataset.tsNag || !visible(d) || !(d.querySelector(ASKS_TO_SIGN_IN) || d.matches(SIGN_IN_DIALOG))) continue;
+    if (d.dataset.tsNag || !visible(d) || !asksToSignIn(d)) continue;
     // Opened by you, or an age gate: marked so it is never looked at again.
     if (userOpened || AGE_GATE_WORDS.test(d.textContent || '')) { d.dataset.tsNag = 'keep'; continue; }
     d.dataset.tsNag = '1';

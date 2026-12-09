@@ -135,3 +135,6 @@ tiktok.com##[data-e2e="capcut-tag"]
 tiktok.com##[data-e2e="top-right-action-bar-get-coin"]
 tiktok.com##[data-e2e="side-nav-utilities-get-coin"]
 tiktok.com##[data-e2e="side-nav-utilities-get-app"]
+! [live] 2026-12-09, signed in: the Shop entry in the side nav (links out
+! to shop.tiktok.com, a shopping feed).
+tiktok.com##[data-e2e="nav-shop"]
