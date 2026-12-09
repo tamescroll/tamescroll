@@ -38,10 +38,14 @@ test('manifests ask for the hosts we serve and nothing broader', () => {
     const m = manifest(target);
     assert.equal(m.manifest_version, 3);
     assert.deepEqual(m.permissions.sort(), ['alarms', 'scripting', 'storage']);
+    // A site's own hosts, plus a site root or its subdomains (Pinterest's
+    // country hosts, Facebook's web.) -- never anything outside a root.
     const allowed = new Set(SITES.flatMap((s) => s.hosts));
+    const roots = SITES.flatMap((s) => s.roots || [s.root]);
     for (const h of m.host_permissions) {
       const host = h.match(/^https:\/\/([^/]+)\/\*$/)[1];
-      assert.ok(allowed.has(host), h);
+      const bare = host.replace(/^\*\./, '');
+      assert.ok(allowed.has(host) || roots.includes(bare) || roots.some((r) => bare.endsWith('.' + r)), h);
     }
     assert.ok(!JSON.stringify(m).includes('<all_urls>'));
   }

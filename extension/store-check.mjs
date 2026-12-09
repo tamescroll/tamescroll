@@ -18,7 +18,7 @@ const ALLOWED_PERMISSIONS = ['alarms', 'scripting', 'storage'];
 // listing, the justification and web/privacy.html name it too.
 const LISTED_HOSTS = [
   'https://www.youtube.com/*', 'https://m.youtube.com/*', 'https://www.reddit.com/*', 'https://x.com/*',
-  'https://www.instagram.com/*', 'https://www.facebook.com/*', 'https://www.tiktok.com/*',
+  'https://www.instagram.com/*', 'https://www.facebook.com/*', 'https://web.facebook.com/*', 'https://www.tiktok.com/*',
   'https://www.twitch.tv/*', 'https://www.linkedin.com/*',
 ];
 const fails = [];

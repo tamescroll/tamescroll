@@ -73,6 +73,16 @@ const FB_HOME = `<!doctype html><html><head></head><body><a aria-label="Your pro
 <div aria-posinset="1" id="post1">a post</div><div aria-posinset="2" id="post2">a post</div></div></div>
 </div></div></body></html>`;
 
+// A signed-out pin on a country host, shaped like in.pinterest.com on
+// 2026-12-09: the "Welcome to Pinterest" log-in dialog inside a dimmer,
+// the corner "You are signed out" card, and the page's scroll locked.
+const PIN_PAGE = (signedOut) => `<!doctype html><html><head></head><body style="overflow:hidden"><div id="root">
+${signedOut ? '<div data-test-id="unauth-header"><button>Log in</button></div>' : '<div data-test-id="header-profile">me</div>'}
+<div role="main" id="page"><div data-test-id="CloseupMainPin">a pin</div><div style="height:3000px"></div></div>
+<div><div style="position:fixed;bottom:0;right:0;width:300px;height:200px"><div role="dialog" data-test-id="giftWrap" id="corner" style="height:200px">You are signed out. Sign in to get the best experience<button>Continue with email</button></div></div></div>
+<div id="wall"><div style="position:fixed;inset:0;background:rgba(0,0,0,0.6)"><div role="dialog" aria-label="modal" id="modal" style="height:400px"><h1>Welcome to Pinterest</h1><input type="password"><a href="/password/reset/">Forgot your password?</a></div></div></div>
+</div><style>body { overflow: hidden !important; }</style></body></html>`;
+
 const FB_BODIES = { '/': FB_HOME, '/age': FB_AGE, '/me': FB_SIGNED_IN, '/buttons': FB_BUTTONS };
 
 // The toolbar icon state for a tab, waiting up to 5s for `want`.
@@ -104,6 +114,7 @@ try {
   await ctx.route(/^https:\/\/www\.linkedin\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: LI_FEED }));
   await ctx.route(/^https:\/\/www\.instagram\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: IG_HOME }));
   await ctx.route(/^https:\/\/www\.facebook\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: FB_BODIES[new URL(route.request().url()).pathname] || FB_PAGE }));
+  await ctx.route(/^https:\/\/([a-z]+\.)?pinterest\.(com|co\.uk)\//, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: PIN_PAGE(!new URL(route.request().url()).pathname.startsWith('/me/')) }));
   await ctx.route(/^https:\/\/raw\.githubusercontent\.com\//, (route) => route.abort());
 
   let [sw] = ctx.serviceWorkers();
@@ -135,7 +146,9 @@ try {
   assert.equal(await welcome.$eval('#pair', (el) => el.hidden), true, 'Not now is remembered');
   await welcome.close();
   console.log('welcome page: opened on install, HaramBlur card, Not now remembered');
-  assert.deepEqual(regs.map((r) => r.id).sort(), ['facebook-login-nags', 'instagram-login-nags', 'instagram-suggested', 'linkedin-feed', 'reddit-discovery', 'reddit-login-nags', 'x-login-nags', 'youtube-autoplay', 'youtube-shorts']);
+  // Store packages leave Pinterest out until it has a signed-in pass.
+  const STORE_PKG = /store/.test(process.env.TS_EXT_DIR || '');
+  assert.deepEqual(regs.map((r) => r.id).sort(), ['facebook-login-nags', 'instagram-login-nags', 'instagram-suggested', 'linkedin-feed', ...(STORE_PKG ? [] : ['pinterest-login-nags']), 'reddit-discovery', 'reddit-login-nags', 'x-login-nags', 'youtube-autoplay', 'youtube-shorts']);
 
   const page = await ctx.newPage();
   const display = (sel) => page.$eval(sel, (el) => getComputedStyle(el).display);
@@ -305,6 +318,26 @@ try {
   assert.notEqual(await lid('li1'), 'none', 'a post from someone you follow stays');
   for (const id of ['li2', 'li3', 'li4']) assert.equal(await lid(id), 'none', 'a post from someone you do not follow, or Promoted, is hidden');
   console.log('linkedin: unfollowed and promoted posts hidden');
+  if (!STORE_PKG) {
+    const pin = await ctx.newPage();
+    for (const url of ['https://in.pinterest.com/pin/421438477641652840/', 'https://www.pinterest.co.uk/pin/1/']) {
+      await pin.goto(url);
+      await pin.waitForFunction(() => getComputedStyle(document.getElementById('wall')).display === 'none', null, { timeout: 5000 });
+      assert.notEqual(await pin.$eval('#page', (el) => getComputedStyle(el).display), 'none', 'the pin stays');
+      assert.equal(await pin.$eval('#corner', (el) => el.offsetParent === null), true, 'the corner sign-in card is hidden');
+      assert.equal(await pin.evaluate(() => getComputedStyle(document.body).overflow), 'auto', 'scroll given back');
+    }
+    const pinTab = await sw.evaluate(async () => (await chrome.tabs.query({ url: 'https://www.pinterest.co.uk/*' }))[0].id);
+    const pp = await ctx.newPage();
+    await pp.goto(`chrome-extension://${extId}/popup.html?tab=${pinTab}`);
+    await pp.waitForFunction(() => document.getElementById('site-name').textContent !== '');
+    assert.notEqual(await pp.$eval('#site-name', (el) => el.textContent), 'Nothing to tame here', 'the popup knows a country Pinterest host');
+    await pp.close();
+    await pin.goto('https://de.pinterest.com/me/pin/');
+    await pin.waitForTimeout(600);
+    assert.notEqual(await pin.$eval('#wall', (el) => getComputedStyle(el).display), 'none', 'nothing is hidden without the signed-out header');
+    console.log('pinterest: country hosts served, log-in wall and corner card hidden signed out, scroll back');
+  }
   console.log('SMOKE OK');
 } finally {
   await ctx.close();

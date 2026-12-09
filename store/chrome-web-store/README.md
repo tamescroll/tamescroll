@@ -136,7 +136,7 @@ Registers and unregisters the extension's own bundled page scripts as the user c
 Schedules the once-a-day check for updated filter rules (a data file of CSS selectors, verified by SHA-256 before use).
 ```
 
-Host permissions (`https://www.youtube.com/*`, `https://m.youtube.com/*`, `https://www.reddit.com/*`, `https://x.com/*`, `https://www.instagram.com/*`, `https://www.facebook.com/*`, `https://www.tiktok.com/*`, `https://www.twitch.tv/*`, `https://www.linkedin.com/*`, plus content scripts on `old.reddit.com` and YouTube embeds):
+Host permissions (`https://www.youtube.com/*`, `https://m.youtube.com/*`, `https://www.reddit.com/*`, `https://x.com/*`, `https://www.instagram.com/*`, `https://www.facebook.com/*`, `https://web.facebook.com/*` (the same desktop Facebook, served on that host in several countries), `https://www.tiktok.com/*`, `https://www.twitch.tv/*`, `https://www.linkedin.com/*`, plus content scripts on `old.reddit.com` and YouTube embeds):
 ```
 These are the only sites the extension changes. On each it adds a stylesheet that hides the distracting parts the user has not brought back, applies picture blur if the user turned it on, and reports to the popup what was hidden on the page. old.reddit.com is opened on www.reddit.com while Reddit is switched on, because the hiding rules only match the current Reddit layout. Embedded YouTube players on other sites get a stylesheet (inside the player frame only) that hides the end-of-video suggestions. The extension has no access to any other site.
 ```
