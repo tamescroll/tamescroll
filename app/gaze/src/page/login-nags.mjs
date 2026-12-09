@@ -1,5 +1,5 @@
-// Signed-out "log in to see more" pop-ups on Facebook, Instagram, X and
-// Reddit: the overlay that covers a public page after a scroll or two.
+// Signed-out "log in to see more" pop-ups on Facebook, Instagram, X,
+// Reddit and Pinterest: the overlay that covers a public page after a scroll or two.
 // This hides the OVERLAY and gives the page its scroll back. It only ever
 // hides: nothing that was not already on the page is revealed, and what
 // was public stays exactly as public as the site made it.
@@ -64,8 +64,25 @@ const USER_OPENED_MS = 1500;
 let lastInput = -Infinity;
 const hidden = [];
 
+// Sites whose signed-in marker is not checked live, but whose signed-out
+// page carries one: there, act only while that signed-out marker is on
+// the page. Pinterest's signed-out header, checked live 2026-12-09 on
+// in.pinterest.com (a pin page, signed out).
+const SIGNED_OUT_ONLY = [
+  { host: /(^|\.)pinterest\.[a-z.]+$/i, sel: '[data-test-id="unauth-header"]' },
+];
+
+// A dialog that is itself a sign-in pop-up with nothing inside the
+// generic checks catch: Pinterest's corner "You are signed out / Sign in
+// to get the best experience" card (2026-12-09).
+const SIGN_IN_DIALOG = '[data-test-id="giftWrap"]';
+
 function signedIn() {
-  return !!document.querySelector(SIGNED_IN);
+  if (document.querySelector(SIGNED_IN)) return true;
+  for (const s of SIGNED_OUT_ONLY) {
+    if (s.host.test(location.hostname) && !document.querySelector(s.sel)) return true;
+  }
+  return false;
 }
 
 function visible(el) {
@@ -117,7 +134,9 @@ function releaseScroll() {
   if (document.getElementById(STYLE_ID)) return;
   const s = document.createElement('style');
   s.id = STYLE_ID;
-  s.textContent = 'html, body { overflow: auto !important; position: static !important; }';
+  // `html body`, not `body`: Pinterest adds its own later
+  // `body { overflow: hidden !important }`, which a plain `body` loses to.
+  s.textContent = 'html, html body { overflow: auto !important; position: static !important; }';
   (document.head || document.documentElement).appendChild(s);
 }
 
@@ -129,7 +148,7 @@ function sweep() {
   if (!document.querySelector('[role="main"], main, shreddit-app')) return;
   const userOpened = performance.now() - lastInput < USER_OPENED_MS;
   for (const d of document.querySelectorAll('[role="dialog"], dialog, [data-testid="sheetDialog"]')) {
-    if (d.dataset.tsNag || !visible(d) || !d.querySelector(ASKS_TO_SIGN_IN)) continue;
+    if (d.dataset.tsNag || !visible(d) || !(d.querySelector(ASKS_TO_SIGN_IN) || d.matches(SIGN_IN_DIALOG))) continue;
     // Opened by you, or an age gate: marked so it is never looked at again.
     if (userOpened || AGE_GATE_WORDS.test(d.textContent || '')) { d.dataset.tsNag = 'keep'; continue; }
     d.dataset.tsNag = '1';

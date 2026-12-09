@@ -101,6 +101,40 @@ test('siteForHost matches roots and subdomains only', () => {
   assert.equal(siteForHost('example.com'), null);
 });
 
+// A host the popup and content script call served must also be in the
+// manifest's matches, or the extension never runs there and cannot even
+// read the tab's address (in.pinterest.com, 2026-12-09).
+function covered(host, matches) {
+  return matches.some((m) => {
+    const pat = m.replace(/^https:\/\//, '').replace(/\/\*$/, '');
+    return pat.startsWith('*.') ? host.endsWith(pat.slice(1)) : host === pat;
+  });
+}
+
+test('regional Pinterest and Facebook hosts are served and in the manifest matches', () => {
+  const hosts = {
+    pinterest: ['www.pinterest.com', 'in.pinterest.com', 'uk.pinterest.com', 'de.pinterest.com', 'pinterest.com',
+      'pinterest.co.uk', 'www.pinterest.co.uk', 'www.pinterest.ca', 'pinterest.com.au', 'www.pinterest.jp'],
+    facebook: ['www.facebook.com', 'web.facebook.com'],
+  };
+  for (const [id, list] of Object.entries(hosts)) {
+    const site = siteById(id);
+    for (const h of list) {
+      assert.equal(siteForHost(h) && siteForHost(h).id, id, h);
+      assert.ok(covered(h, site.matches), `${h} missing from ${id} matches`);
+    }
+  }
+  assert.equal(siteForHost('notpinterest.com'), null);
+  assert.equal(siteForHost('pinterest.co.uk.example.com'), null);
+});
+
+test('every site has a sign-in pop-up switch wherever it runs the shared login-nags script', () => {
+  for (const s of SITES) {
+    const runs = s.scripts.some((x) => x.file === 'login-nags.js');
+    assert.equal(runs, s.pageSurfaces.some((p) => p.id === 'login_nags'), s.id);
+  }
+});
+
 test('Facebook home feed is a shared rules surface, hidden by default and scoped to home', async () => {
   const { readFileSync } = await import('node:fs');
   const text = readFileSync(new URL('../../rules/facebook.txt', import.meta.url), 'utf8');

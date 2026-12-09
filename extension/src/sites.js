@@ -15,6 +15,18 @@
 // script's body is ever fetched: MV3 forbids remote code, and the repo's
 // own rule is that code never travels over the air.
 
+// Every domain Pinterest serves from, each with its country subdomains.
+// Most countries now redirect to <cc>.pinterest.com, which the first entry
+// covers; the rest are the older country domains still in use.
+const PINTEREST_ROOTS = [
+  'pinterest.com', 'pinterest.co.uk', 'pinterest.ca', 'pinterest.com.au',
+  'pinterest.de', 'pinterest.fr', 'pinterest.es', 'pinterest.it',
+  'pinterest.pt', 'pinterest.at', 'pinterest.ch', 'pinterest.ie',
+  'pinterest.dk', 'pinterest.se', 'pinterest.nz', 'pinterest.jp',
+  'pinterest.co.kr', 'pinterest.com.mx', 'pinterest.cl', 'pinterest.ph',
+  'pinterest.ru',
+];
+
 const ALL_SITES = [
   {
     id: 'youtube',
@@ -165,8 +177,10 @@ const ALL_SITES = [
     id: 'facebook',
     label: 'Facebook',
     root: 'facebook.com',
+    // web.facebook.com is the same desktop site, served instead of www in
+    // several countries.
     hosts: ['www.facebook.com'],
-    matches: ['https://www.facebook.com/*'],
+    matches: ['https://www.facebook.com/*', 'https://web.facebook.com/*'],
     rulesFile: 'facebook.txt',
     blurFile: 'blur/facebook.css',
     adsDefaultShown: false,
@@ -259,14 +273,31 @@ const ALL_SITES = [
     // Only Explore is checked (signed out); the signed-in home feed is
     // not, so store builds leave Pinterest out for now.
     notInStore: true,
+    // Pinterest serves each country on its own host: in.pinterest.com,
+    // uk.pinterest.com, de.pinterest.com, and older country domains like
+    // pinterest.co.uk or pinterest.ca. Matching only www left all of them
+    // untouched and the popup saying "Nothing to tame here" (2026-12-09).
     root: 'pinterest.com',
+    roots: PINTEREST_ROOTS,
     hosts: ['www.pinterest.com'],
-    matches: ['https://www.pinterest.com/*'],
+    matches: PINTEREST_ROOTS.flatMap((r) => [`https://${r}/*`, `https://*.${r}/*`]),
     rulesFile: 'pinterest.txt',
     blurFile: 'blur/pinterest.css',
     adsDefaultShown: false,
-    pageSurfaces: [],
-    scripts: [],
+    pageSurfaces: [
+      { id: 'login_nags', label: 'Sign-in pop-ups', defaultShown: false },
+    ],
+    scripts: [
+      {
+        // Signed out, the "Welcome to Pinterest / Log in" pop-up that
+        // covers a pin, and the corner "You are signed out" card. Checked
+        // live 2026-12-09 on in.pinterest.com, signed out.
+        id: 'pinterest-login-nags',
+        file: 'login-nags.js',
+        world: 'ISOLATED',
+        when: (shown) => !shown.includes('login_nags'),
+      },
+    ],
   },
 ];
 
@@ -283,10 +314,10 @@ export function allMatches(store = STORE) {
   return sitesFor(store).flatMap((s) => s.matches);
 }
 
-/** The site a page host belongs to: the root itself or any subdomain. */
+/** The site a page host belongs to: a root itself or any subdomain of one. */
 export function siteForHost(host) {
   const h = String(host || '').toLowerCase().split(':')[0];
-  return SITES.find((s) => h === s.root || h.endsWith('.' + s.root)) || null;
+  return SITES.find((s) => (s.roots || [s.root]).some((r) => h === r || h.endsWith('.' + r))) || null;
 }
 
 export function siteById(id) {
