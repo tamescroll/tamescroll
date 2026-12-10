@@ -22,8 +22,8 @@ ASSETS = ROOT / "app" / "dist" / "assets"
 # points: x3 = 1320 x 2868 (6.9-inch iPhone), x2 = 2064 x 2752 (13-inch iPad)
 W, H, DPR = (1032, 1376, 2) if IPAD else (440, 956, 3)
 # eyebrow, headline, body sizes; device top, width, height, bezel, radius
-T = (15, 66, 21) if IPAD else (11.5, 43, 15.5)
-D = (400, 840, 1120, 18, 44) if IPAD else (318, 318, 691, 9, 54)
+T = (17, 84, 25) if IPAD else (11.5, 43, 15.5)
+D = (372, 960, 1280, 20, 50) if IPAD else (318, 318, 691, 9, 54)
 
 SLIDES = [
     ("2-home.png", "A calm browser · Free · Open source", "The web,<br>without the feeds.",
@@ -62,9 +62,9 @@ def page_html(shot: Path, eyebrow: str, title: str, body: str) -> str:
 html, body {{ margin: 0; width: {W}px; height: {H}px; overflow: hidden; }}
 body {{ background: radial-gradient(120% 70% at 50% 0%, #faf8f4 0%, #f3f2ed 60%, #ebe8e1 100%);
   font-family: Inter, sans-serif; color: #1f1e1b; text-align: center; position: relative; }}
-.eyebrow {{ margin-top: {84 if IPAD else 62}px; font-size: {T[0]}px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: #8d897f; }}
+.eyebrow {{ margin-top: {70 if IPAD else 62}px; font-size: {T[0]}px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: #8d897f; }}
 h1 {{ font-family: Spectral, serif; font-weight: 500; font-size: {T[1]}px; line-height: 1.04; letter-spacing: -.01em; margin: 14px 24px 0; }}
-p {{ font-size: {T[2]}px; line-height: 1.45; color: #6b675e; margin: 14px auto 0; max-width: {700 if IPAD else 348}px; }}
+p {{ font-size: {T[2]}px; line-height: 1.45; color: #6b675e; margin: 14px auto 0; text-wrap: balance; max-width: {820 if IPAD else 348}px; }}
 .phone {{ position: absolute; left: 50%; top: {D[0]}px; width: {D[1]}px; height: {D[2]}px; transform: translateX(-50%);
   border-radius: {D[4]}px; background: #0e0e0d; padding: {D[3]}px; box-sizing: border-box;
   box-shadow: 0 0 0 1.5px #5d5a54, 0 0 0 3px #2a2926, 0 40px 70px -20px rgba(40,34,24,.45), 0 10px 24px rgba(40,34,24,.18); }}

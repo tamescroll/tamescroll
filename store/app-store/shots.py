@@ -123,7 +123,7 @@ def main():
     srv = serve()
     url = f"http://127.0.0.1:{srv.server_address[1]}/index.html"
     stub_base = (json.dumps(PLATFORMS), json.dumps(surfaces()))
-    chosen = json.dumps(["youtube", "reddit", "x"])
+    chosen = json.dumps([p["id"] for p in PLATFORMS] if IPAD else ["youtube", "reddit", "x"])
     done = f"localStorage.setItem('tamescroll.chosen', {json.dumps(chosen)});"
     OUT.mkdir(exist_ok=True)
     with sync_playwright() as pw:
@@ -151,7 +151,8 @@ def main():
 
         # 2. Home: search box and the user's sites.
         ctx, p = page(done)
-        p.click("#ios-home-hide")
+        if not IPAD:  # the iPad's wider home has room for the home-screen tip
+            p.click("#ios-home-hide")
         p.wait_for_timeout(400)
         save("2-home.png", p)
         ctx.close()
