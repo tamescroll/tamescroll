@@ -106,16 +106,25 @@ jobs:
           done
           ls "$SET"
 
-      # iPhone only for now: an iPad listing needs its own screenshots and
-      # the launcher has no iPad layout. tauri ios init asks for both.
-      - name: iPhone only
+      # iPhone and iPad (ZV, 2026-12-10). iPad needs all four
+      # orientations declared, or App Store validation refuses the build.
+      - name: iPhone and iPad
         run: |
           cd src-tauri/gen/apple
           grep -rl "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | while read -r f; do
-            sed -i '' -E 's/TARGETED_DEVICE_FAMILY( *[:=] *)"?1,2"?/TARGETED_DEVICE_FAMILY\1"1"/' "$f"
+            sed -i '' -E 's/TARGETED_DEVICE_FAMILY( *[:=] *)"?1"?([;[:space:]]|$)/TARGETED_DEVICE_FAMILY\1"1,2"\2/' "$f"
           done
           grep -rh "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | sort | uniq -c
-          ! grep -rq 'TARGETED_DEVICE_FAMILY.*1,2' --include=project.yml --include=project.pbxproj .
+          ! grep -rhE 'TARGETED_DEVICE_FAMILY *[:=] *"?1"?([;[:space:]]|$)' --include=project.yml --include=project.pbxproj .
+          for PL in $(find . -name Info.plist -path '*_iOS*' -not -path '*/build/*'); do
+            K='UISupportedInterfaceOrientations~ipad'
+            /usr/libexec/PlistBuddy -c "Delete :$K" "$PL" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :$K array" "$PL"
+            for o in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
+              /usr/libexec/PlistBuddy -c "Add :$K: string UIInterfaceOrientation$o" "$PL"
+            done
+            echo "$PL:"; /usr/libexec/PlistBuddy -c "Print :$K" "$PL"
+          done
 
       # The blur models and the App Shortcuts are not in Tauri's project
       # template, so they are added to project.yml and the project
