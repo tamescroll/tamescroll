@@ -10,8 +10,9 @@
   "secondaryCategory": "PRODUCTIVITY",
   "contentRights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
   "releaseType": "AFTER_APPROVAL",
-  "screenshotDisplayType": "APP_IPHONE_67",
-  "screenshotsDir": "marketing",
+  "screenshotSets": {
+    "APP_IPHONE_67": "marketing"
+  },
   "build": {
     "version": "0.1.151",
     "number": "141"

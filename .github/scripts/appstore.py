@@ -177,9 +177,13 @@ def patch_soft(kind, rid, attrs):
 
 
 def upload_screenshots(loc_id):
-    files = sorted((STORE / L.get("screenshotsDir", "screenshots")).glob("*.png"))
+    for kind, folder in L["screenshotSets"].items():
+        upload_set(loc_id, kind, folder)
+
+
+def upload_set(loc_id, kind, folder):
+    files = sorted((STORE / folder).glob("*.png"))
     sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")["data"]
-    kind = L["screenshotDisplayType"]
     s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == kind), None)
     if s:
         for old in call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"]:
@@ -196,7 +200,7 @@ def upload_screenshots(loc_id):
             req = urllib.request.Request(op["url"], data=part, method=op["method"], headers={h["name"]: h["value"] for h in op["requestHeaders"]})
             urllib.request.urlopen(req).read()
         patch("appScreenshots", shot["id"], {"uploaded": True, "sourceFileChecksum": hashlib.md5(blob).hexdigest()})
-        print(f"  screenshot {f.name} uploaded")
+        print(f"  {kind} {f.name} uploaded")
 
 
 def apply(free):
