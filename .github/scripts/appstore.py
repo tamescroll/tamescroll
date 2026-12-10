@@ -151,18 +151,20 @@ def patch(kind, rid, attrs=None, rels=None):
 def patch_dropping(kind, rid, attrs):
     """PATCH, dropping any attribute Apple says it does not know."""
     attrs = dict(attrs)
-    for _ in range(12):
+    for _ in range(40):
         try:
             return patch_soft(kind, rid, attrs)
         except ApiError as e:
             body = str(e)
-            print(f"  refused: {body[:500]}")
-            bad = [k for k in attrs if f"/data/attributes/{k}" in body]
+            bad = [k for k in attrs if f'"/data/attributes/{k}"' in body]
             if not bad:
+                print(f"  refused: {body[:500]}")
                 raise
             for k in bad:
                 if attrs[k] == "NONE":
                     attrs[k] = False  # an unanswered yes/no reads as null
+                elif attrs[k] is False and k not in L["ageRating"]:
+                    attrs[k] = "NONE"
                 else:
                     print(f"  dropping {k}: Apple refused it")
                     attrs.pop(k)
