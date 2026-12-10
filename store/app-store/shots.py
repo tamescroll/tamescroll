@@ -21,8 +21,12 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "app" / "dist"
-OUT = Path(__file__).resolve().parent / "screenshots"
-W, H, TOP, DPR = 440, 956, 62, 3
+IPAD = "--ipad" in __import__("sys").argv
+OUT = Path(__file__).resolve().parent / ("screenshots-ipad" if IPAD else "screenshots")
+# 6.9-inch iPhone 1320x2868, or 13-inch iPad 2064x2752.
+W, H, TOP, DPR = (1032, 1376, 24, 2) if IPAD else (440, 956, 62, 3)
+UA = ("Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" if IPAD
+      else "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148")
 
 PLATFORMS = [
     {"id": "youtube", "name": "YouTube", "url": "https://www.youtube.com/", "tint": "#FF0033", "ready": True},
@@ -92,14 +96,23 @@ def serve():
     return srv
 
 
+STATUS_IPAD = """<svg xmlns='http://www.w3.org/2000/svg' width='1032' height='24' viewBox='0 0 1032 24'>
+<text x='22' y='17' font-family='-apple-system,SF Pro Text,Inter,sans-serif' font-size='13' font-weight='600' fill='%(fg)s'>9:41  Thu Dec 10</text>
+<path d='M960 10.5a9 9 0 0 1 12.4 0l-1.3 1.4a7 7 0 0 0-9.8 0z M962.7 13.4a5.2 5.2 0 0 1 7 0l-1.4 1.4a3.2 3.2 0 0 0-4.2 0z M964.6 16.2a2.2 2.2 0 0 1 3.2 0l-1.6 1.7z' fill='%(fg)s'/>
+<rect x='981.5' y='7.5' width='24' height='11' rx='3.5' fill='none' stroke='%(fg)s' stroke-opacity='.4'/>
+<rect x='983.5' y='9.5' width='20' height='7' rx='2' fill='%(fg)s'/>
+<path d='M1007 11.2v3.6a1.8 1.8 0 0 0 0-3.6z' fill='%(fg)s' fill-opacity='.4'/>
+</svg>"""
+
+
 def frame(browser, shot: bytes, bg: str, fg: str) -> bytes:
     """Status bar on top, the app below it, home indicator over it."""
     page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=DPR)
     img = base64.b64encode(shot).decode()
     page.set_content(f"""<html><body style="margin:0;background:{bg};width:{W}px;height:{H}px;overflow:hidden;position:relative">
-<div style="position:absolute;top:0;left:0">{STATUS % {"fg": fg}}</div>
+<div style="position:absolute;top:0;left:0">{(STATUS_IPAD if IPAD else STATUS) % {"fg": fg}}</div>
 <img src="data:image/png;base64,{img}" style="position:absolute;top:{TOP}px;left:0;width:{W}px;height:{H - TOP}px">
-<div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:144px;height:5px;border-radius:3px;background:{fg};opacity:.9"></div>
+<div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:{320 if IPAD else 144}px;height:5px;border-radius:3px;background:{fg};opacity:.9"></div>
 </body></html>""")
     out = page.screenshot()
     page.close()
@@ -119,7 +132,7 @@ def main():
         def page(seed: str):
             ctx = browser.new_context(viewport={"width": W, "height": H - TOP}, device_scale_factor=DPR,
                                       color_scheme="dark", reduced_motion="reduce", has_touch=True, is_mobile=True,
-                                      user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148")
+                                      user_agent=UA)
             ctx.add_init_script(STUB % (*stub_base, seed))
             p = ctx.new_page()
             p.goto(url)
