@@ -296,14 +296,15 @@ def apply(free):
         call("GET", app_path(APP, "/appAvailabilityV2"), soft=True)
         print("availability already set")
     except ApiError:
-        terr = [t["id"] for t in call("GET", "/v1/territories?limit=200")["data"] if t["id"] not in L["skipTerritories"]]
+        # Apple wants every territory named, each available or not.
+        terr = [t["id"] for t in call("GET", "/v1/territories?limit=200")["data"]]
         call("POST", "/v2/appAvailabilities", {
             "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False},
                      "relationships": {"app": {"data": {"type": "apps", "id": APP}},
                                        "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % t} for t in terr]}}},
-            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t, "attributes": {"available": True},
+            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t, "attributes": {"available": t not in L["skipTerritories"]},
                           "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in terr]})
-        print(f"availability set: {len(terr)} territories (not {', '.join(L['skipTerritories'])})")
+        print(f"availability set: {len(terr) - len(L['skipTerritories'])} territories (not {', '.join(L['skipTerritories'])})")
 
 
 def submit():
