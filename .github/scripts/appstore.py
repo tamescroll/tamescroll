@@ -7,6 +7,7 @@
                                   review details and the build
     appstore.py apply --free      ...and set the price to free
     appstore.py submit            send the version for App Store review
+    appstore.py cancel            pull the version back out of review
 
 ONLY TOUCHES TAME SCROLL. The API key reaches every app on the team,
 Hijri First included (CLAUDE.md, "THE APPLE KEY"). Every app id this
@@ -176,7 +177,7 @@ def patch_soft(kind, rid, attrs):
 
 
 def upload_screenshots(loc_id):
-    files = sorted((STORE / "screenshots").glob("*.png"))
+    files = sorted((STORE / L.get("screenshotsDir", "screenshots")).glob("*.png"))
     sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets")["data"]
     kind = L["screenshotDisplayType"]
     s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == kind), None)
@@ -325,10 +326,22 @@ def submit():
     print(f"submitted for review: {out['data']['attributes']}")
 
 
+def cancel():
+    subs = call("GET", app_path(APP, "/reviewSubmissions?" + q({"filter[platform]": "IOS", "filter[state]": "WAITING_FOR_REVIEW,IN_REVIEW", "limit": 5})))["data"]
+    if not subs:
+        print("nothing in review to pull")
+    for sub in subs:
+        out = patch("reviewSubmissions", sub["id"], {"canceled": True})
+        print(f"pulled from review: {out['data']['attributes']}")
+
+
 if mode == "status":
     status()
 elif mode == "apply":
     apply("--free" in sys.argv)
+    status()
+elif mode == "cancel":
+    cancel()
     status()
 elif mode == "submit":
     submit()

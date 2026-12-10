@@ -6,6 +6,7 @@ name: App Store
 #   [appstore-status]   print what Apple has, change nothing
 #   [appstore-apply]    listing, screenshots, age rating, build, price free
 #   [appstore-submit]   apply, then send for App Store review
+#   [appstore-cancel]   pull the version back out of review
 # or by hand from the Actions tab once this file is on main.
 #
 # The key reaches every app on the team, Hijri First included: the
@@ -19,7 +20,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [status, apply, submit]
+        options: [status, apply, submit, cancel]
         default: status
   push:
     branches: ['**']
@@ -38,7 +39,8 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       contains(github.event.head_commit.message, '[appstore-status]') ||
       contains(github.event.head_commit.message, '[appstore-apply]') ||
-      contains(github.event.head_commit.message, '[appstore-submit]'))
+      contains(github.event.head_commit.message, '[appstore-submit]') ||
+      contains(github.event.head_commit.message, '[appstore-cancel]'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -56,6 +58,7 @@ jobs:
           M="${{ inputs.mode }}"
           if [ -z "$M" ]; then
             case "$MSG" in
+              *'[appstore-cancel]'*) M=cancel ;;
               *'[appstore-submit]'*) M=submit ;;
               *'[appstore-apply]'*) M=apply ;;
               *) M=status ;;
@@ -75,6 +78,11 @@ jobs:
         if: env.MODE == 'status'
         working-directory: .github/scripts
         run: python3 appstore.py status
+
+      - name: Cancel
+        if: env.MODE == 'cancel'
+        working-directory: .github/scripts
+        run: python3 appstore.py cancel
 
       - name: Apply
         if: env.MODE == 'apply' || env.MODE == 'submit'
