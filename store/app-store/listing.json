@@ -11,11 +11,12 @@
   "contentRights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
   "releaseType": "AFTER_APPROVAL",
   "screenshotSets": {
-    "APP_IPHONE_67": "marketing"
+    "APP_IPHONE_67": "marketing",
+    "APP_IPAD_PRO_3GEN_129": "marketing-ipad"
   },
   "build": {
     "version": "0.1.151",
-    "number": "141"
+    "number": "168"
   },
   "skipTerritories": [
     "CHN"
