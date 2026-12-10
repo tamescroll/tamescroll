@@ -220,6 +220,35 @@ jobs:
             echo "no 6.9-inch iPhone simulator on this runner"
           fi
 
+          # iPad (ZV, 2026-12-10): the launcher and a site on the 13-inch
+          # iPad, to see the 1.3x layout and how a site draws there.
+          PAD=$(xcrun simctl list devices available | grep -m1 -E 'iPad Pro 13-inch' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          if [ -n "$PAD" ]; then
+            xcrun simctl shutdown "$DEVICE" || true
+            xcrun simctl boot "$PAD"
+            xcrun simctl bootstatus "$PAD" -b
+            xcrun simctl ui "$PAD" appearance dark || true
+            xcrun simctl status_bar "$PAD" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+            xcrun simctl install "$PAD" "$APP"
+            mkdir -p ../ios-proof/ipad
+            xcrun simctl launch "$PAD" "$BUNDLE"
+            sleep 20
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/launcher.png
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=youtube
+            sleep 35
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/youtube.png
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=reddit
+            sleep 30
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/reddit.png
+            xcrun simctl shutdown "$PAD" || true
+            xcrun simctl boot "$DEVICE" || true
+          else
+            echo "no 13-inch iPad simulator on this runner"
+            xcrun simctl list devices available | grep -i ipad || true
+          fi
+
           # Appetize offers iOS 17, 18 and 26; its sessions opened to a
           # blank page (2026-10-27) while iOS 26 here draws fine. Launch on
           # an iOS 18 simulator as well, to see the same thing here.
