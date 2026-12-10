@@ -156,6 +156,7 @@ def patch_dropping(kind, rid, attrs):
             return patch_soft(kind, rid, attrs)
         except ApiError as e:
             body = str(e)
+            print(f"  refused: {body[:500]}")
             bad = [k for k in attrs if f"/data/attributes/{k}" in body]
             if not bad:
                 raise
@@ -165,7 +166,7 @@ def patch_dropping(kind, rid, attrs):
                 else:
                     print(f"  dropping {k}: Apple refused it")
                     attrs.pop(k)
-    raise SystemExit("age rating: too many refusals")
+    raise SystemExit(f"age rating: too many refusals, last tried {attrs}")
 
 
 def patch_soft(kind, rid, attrs):
