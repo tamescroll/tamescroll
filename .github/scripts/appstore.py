@@ -34,7 +34,7 @@ STORE = ROOT / "store" / "app-store"
 L = json.loads((STORE / "listing.json").read_text(encoding="utf-8"))
 
 AGE_LEVELS = ("NONE", "INFREQUENT_OR_MILD", "FREQUENT_OR_INTENSE")
-AGE_SKIP = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "seventeenPlus"}
+AGE_SKIP = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "seventeenPlus", "gracRatingClassificationNumber"}
 mode = sys.argv[1] if len(sys.argv) > 1 else "status"
 q = urllib.parse.urlencode
 
@@ -233,7 +233,8 @@ def apply(free):
         v = call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": L["build"]["version"]},
                  "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
         print(f"version {L['build']['version']} created")
-    patch("appStoreVersions", v["id"], {"copyright": L["copyright"], "releaseType": L["releaseType"]})
+    # A build can only be attached to the version with its own number.
+    patch("appStoreVersions", v["id"], {"versionString": L["build"]["version"], "copyright": L["copyright"], "releaseType": L["releaseType"]})
 
     locs = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]
     loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
@@ -280,6 +281,19 @@ def apply(free):
             "included": [{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None},
                           "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": zero["id"]}}}}]})
         print("price set: free")
+
+    try:
+        call("GET", app_path(APP, "/appAvailabilityV2"), soft=True)
+        print("availability already set")
+    except ApiError:
+        terr = [t["id"] for t in call("GET", "/v1/territories?limit=200")["data"] if t["id"] not in L["skipTerritories"]]
+        call("POST", "/v2/appAvailabilities", {
+            "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False},
+                     "relationships": {"app": {"data": {"type": "apps", "id": APP}},
+                                       "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % t} for t in terr]}}},
+            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % t, "attributes": {"available": True},
+                          "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in terr]})
+        print(f"availability set: {len(terr)} territories (not {', '.join(L['skipTerritories'])})")
 
 
 def submit():
