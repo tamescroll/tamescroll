@@ -263,15 +263,22 @@ def apply(free):
     if phone:
         detail["contactPhone"] = phone
     try:
+        if not phone:
+            raise LookupError
         cur = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail", soft=True)["data"]
     except ApiError:
         cur = None
-    if cur:
+    except LookupError:
+        cur = False
+    if cur is False:
+        print("review details SKIPPED: no APPSTORE_REVIEW_PHONE secret")
+    elif cur:
         patch("appStoreReviewDetails", cur["id"], detail)
+        print("review details set")
     else:
         call("POST", "/v1/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": detail,
              "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
-    print(f"review details set (phone {'set' if phone else 'MISSING'})")
+        print("review details set")
 
     if free:
         pts = call("GET", app_path(APP, "/appPricePoints?" + q({"filter[territory]": "USA", "limit": 200})))["data"]
