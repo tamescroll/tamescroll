@@ -235,6 +235,17 @@ jobs:
             xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=reddit
             sleep 30
             xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/reddit.png
+            # The blur on YouTube's iPad (desktop) results page, women
+            # covered, as the iPhone run above does on m.youtube.
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-gaze=smart --ts-gender=man --ts-open=youtube \
+              "--ts-page=https://www.youtube.com/results?search_query=actress+interview"
+            sleep 50
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/blur-youtube.png
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=youtube "--ts-page=https://www.youtube.com/watch?v=jNQXAC9IVRw"
+            sleep 35
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/watch.png
             xcrun simctl shutdown "$PAD" || true
             xcrun simctl boot "$DEVICE" || true
           else
