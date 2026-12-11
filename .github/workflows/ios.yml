@@ -84,25 +84,19 @@ jobs:
           done
           ls "$SET"
 
-      # iPhone and iPad (ZV, 2026-12-10). iPad needs all four
-      # orientations declared, or App Store validation refuses the build.
+      # iPhone and iPad (ZV, 2026-12-10). Tauri's project.yml names no
+      # device family, and xcodegen (run again below and by the build)
+      # then writes iPhone only, so the setting goes into project.yml
+      # itself. The template already lists all four iPad orientations.
       - name: iPhone and iPad
         run: |
           cd src-tauri/gen/apple
-          grep -rl "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | while read -r f; do
-            sed -i '' -E 's/TARGETED_DEVICE_FAMILY( *[:=] *)"?1"?([;[:space:]]|$)/TARGETED_DEVICE_FAMILY\1"1,2"\2/' "$f"
-          done
-          grep -rh "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | sort | uniq -c
-          ! grep -rhE 'TARGETED_DEVICE_FAMILY *[:=] *"?1"?([;[:space:]]|$)' --include=project.yml --include=project.pbxproj .
-          for PL in $(find . -name Info.plist -path '*_iOS*' -not -path '*/build/*'); do
-            K='UISupportedInterfaceOrientations~ipad'
-            /usr/libexec/PlistBuddy -c "Delete :$K" "$PL" 2>/dev/null || true
-            /usr/libexec/PlistBuddy -c "Add :$K array" "$PL"
-            for o in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
-              /usr/libexec/PlistBuddy -c "Add :$K: string UIInterfaceOrientation$o" "$PL"
-            done
-            echo "$PL:"; /usr/libexec/PlistBuddy -c "Print :$K" "$PL"
-          done
+          grep -q 'TARGETED_DEVICE_FAMILY' project.yml || \
+            sed -i '' -E 's/^( +)ENABLE_BITCODE: false$/\1ENABLE_BITCODE: false\
+\1TARGETED_DEVICE_FAMILY: "1,2"/' project.yml
+          grep -n 'TARGETED_DEVICE_FAMILY' project.yml
+          grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
+          grep -A5 'UISupportedInterfaceOrientations~ipad' project.yml
 
       # The blur's Core ML models must answer like Android's TFLite ones.
       # coremltools ships its Core ML runtime bindings for set Python
