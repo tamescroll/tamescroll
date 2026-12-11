@@ -92,8 +92,7 @@ jobs:
         run: |
           cd src-tauri/gen/apple
           grep -q 'TARGETED_DEVICE_FAMILY' project.yml || \
-            sed -i '' -E 's/^( +)ENABLE_BITCODE: false$/\1ENABLE_BITCODE: false\
-\1TARGETED_DEVICE_FAMILY: "1,2"/' project.yml
+            perl -pi -e 's/^( +)ENABLE_BITCODE: false$/$1ENABLE_BITCODE: false\n$1TARGETED_DEVICE_FAMILY: "1,2"/' project.yml
           grep -n 'TARGETED_DEVICE_FAMILY' project.yml
           grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
           grep -A5 'UISupportedInterfaceOrientations~ipad' project.yml
