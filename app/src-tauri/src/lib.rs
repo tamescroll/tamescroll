@@ -517,6 +517,11 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     if platform_id == "reddit" && !has("discovery") {
         out.push(("reddit-discovery", "reddit-discovery"));
     }
+    // Desktop search's "Shorts" filter chip (the iPad's YouTube); the
+    // phone site has none, so only www runs it.
+    if platform_id == "youtube" && host.eq_ignore_ascii_case("www.youtube.com") && !has("shorts") {
+        out.push(("youtube-shorts-chip", "youtube-shorts-chip"));
+    }
     if page_surfaces(platform_id).iter().any(|s| s.id == LOGIN_NAGS_SURFACE) && !has(LOGIN_NAGS_SURFACE) {
         let kill_id: &'static str = match platform_id {
             "reddit" => "reddit-login-nags",
@@ -3340,6 +3345,12 @@ mod tests {
         assert_eq!(page_script_ids("reddit", "old.reddit.com", &["discovery".into()], &none), vec!["old-reddit"]);
         let killed = parse_kill(r#"{"disabledScripts":["reddit-discovery"]}"#);
         assert!(page_script_ids("reddit", "www.reddit.com", &[], &killed).is_empty());
+        // YouTube search's Shorts chip: desktop site only, off when Shorts
+        // are brought back or killed.
+        assert_eq!(page_script_ids("youtube", "www.youtube.com", &[], &none), vec!["youtube-shorts-chip"]);
+        assert!(page_script_ids("youtube", "www.youtube.com", &["shorts".into()], &none).is_empty());
+        let chip_killed = parse_kill(r#"{"disabledScripts":["youtube-shorts-chip"]}"#);
+        assert!(page_script_ids("youtube", "www.youtube.com", &[], &chip_killed).is_empty());
         // Nothing unconfirmed on mobile web runs or is offered: sign-in
         // pop-ups, Instagram suggested posts, LinkedIn's feed.
         for (id, host) in [("x", "x.com"), ("instagram", "www.instagram.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
