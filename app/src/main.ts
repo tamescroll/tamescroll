@@ -1974,8 +1974,6 @@ function renderLinksView() {
     const done = rows[li.dataset.step ?? ""] === true;
     li.classList.toggle("done", done);
   });
-  const uninstall = document.querySelector<HTMLElement>('.step[data-step="uninstall"]')!;
-  uninstall.hidden = s.youtubeInstalled === false;
   renderPinStep();
   const note = document.querySelector<HTMLElement>("#links-note")!;
   if (linksOwned(s)) {
@@ -2058,7 +2056,6 @@ document.querySelectorAll<HTMLButtonElement>("#view-links [data-act]").forEach((
           renderPinStep();
           break;
         }
-        case "uninstall": linksBridge.openAppInfo(YOUTUBE_PKG); break;
       }
     } catch {
       document.querySelector<HTMLElement>("#links-note")!.textContent =
