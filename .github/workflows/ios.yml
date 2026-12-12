@@ -84,16 +84,18 @@ jobs:
           done
           ls "$SET"
 
-      # iPhone only for now: an iPad listing needs its own screenshots and
-      # the launcher has no iPad layout. tauri ios init asks for both.
-      - name: iPhone only
+      # iPhone and iPad (ZV, 2026-12-10). Tauri's project.yml names no
+      # device family, and xcodegen (run again below and by the build)
+      # then writes iPhone only, so the setting goes into project.yml
+      # itself. The template already lists all four iPad orientations.
+      - name: iPhone and iPad
         run: |
           cd src-tauri/gen/apple
-          grep -rl "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | while read -r f; do
-            sed -i '' -E 's/TARGETED_DEVICE_FAMILY( *[:=] *)"?1,2"?/TARGETED_DEVICE_FAMILY\1"1"/' "$f"
-          done
-          grep -rh "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | sort | uniq -c
-          ! grep -rq 'TARGETED_DEVICE_FAMILY.*1,2' --include=project.yml --include=project.pbxproj .
+          grep -q 'TARGETED_DEVICE_FAMILY' project.yml || \
+            perl -pi -e 's/^( +)ENABLE_BITCODE: false$/$1ENABLE_BITCODE: false\n$1TARGETED_DEVICE_FAMILY: "1,2"/' project.yml
+          grep -n 'TARGETED_DEVICE_FAMILY' project.yml
+          grep -q 'TARGETED_DEVICE_FAMILY: "1,2"' project.yml
+          grep -A5 'UISupportedInterfaceOrientations~ipad' project.yml
 
       # The blur's Core ML models must answer like Android's TFLite ones.
       # coremltools ships its Core ML runtime bindings for set Python
@@ -209,6 +211,46 @@ jobs:
             xcrun simctl boot "$DEVICE" || true
           else
             echo "no 6.9-inch iPhone simulator on this runner"
+          fi
+
+          # iPad (ZV, 2026-12-10): the launcher and a site on the 13-inch
+          # iPad, to see the 1.3x layout and how a site draws there.
+          PAD=$(xcrun simctl list devices available | grep -m1 -E 'iPad Pro 13-inch' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          if [ -n "$PAD" ]; then
+            xcrun simctl shutdown "$DEVICE" || true
+            xcrun simctl boot "$PAD"
+            xcrun simctl bootstatus "$PAD" -b
+            xcrun simctl ui "$PAD" appearance dark || true
+            xcrun simctl status_bar "$PAD" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+            xcrun simctl install "$PAD" "$APP"
+            mkdir -p ../ios-proof/ipad
+            xcrun simctl launch "$PAD" "$BUNDLE"
+            sleep 20
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/launcher.png
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=youtube
+            sleep 35
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/youtube.png
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=reddit
+            sleep 30
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/reddit.png
+            # The blur on YouTube's iPad (desktop) results page, women
+            # covered, as the iPhone run above does on m.youtube.
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-gaze=smart --ts-gender=man --ts-open=youtube \
+              "--ts-page=https://www.youtube.com/results?search_query=actress+interview"
+            sleep 50
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/blur-youtube.png
+            xcrun simctl terminate "$PAD" "$BUNDLE"
+            xcrun simctl launch "$PAD" "$BUNDLE" --ts-open=youtube "--ts-page=https://www.youtube.com/watch?v=jNQXAC9IVRw"
+            sleep 35
+            xcrun simctl io "$PAD" screenshot ../ios-proof/ipad/watch.png
+            xcrun simctl shutdown "$PAD" || true
+            xcrun simctl boot "$DEVICE" || true
+          else
+            echo "no 13-inch iPad simulator on this runner"
+            xcrun simctl list devices available | grep -i ipad || true
           fi
 
           # Appetize offers iOS 17, 18 and 26; its sessions opened to a

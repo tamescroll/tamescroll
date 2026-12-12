@@ -14,6 +14,30 @@
         if (localStorage.getItem("tamescroll.fontsize") === "large") document.documentElement.dataset.text = "large";
       } catch (e) {}
     </script>
+    <script>
+      // iPad: the screens are drawn for a phone, so lay the page out on a
+      // 1.3x narrower viewport and let WebKit scale it to the window. Real
+      // page zoom, so taps and rects stay in one coordinate space. Redone
+      // on rotation and Split View, from the window's own width.
+      (function () {
+        var ipad = /iPad/.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (!ipad) return;
+        var meta = document.querySelector('meta[name="viewport"]');
+        var last = 0;
+        function fit() {
+          // outerWidth is the window itself; the viewport tag does not move it.
+          var w = window.outerWidth || window.innerWidth;
+          if (Math.abs(w - last) < 2) return;
+          last = w;
+          meta.setAttribute("content", w < 700
+            ? "width=device-width, initial-scale=1.0, viewport-fit=cover" // Slide Over, narrow Split View
+            : "width=" + Math.round(w / 1.3) + ", viewport-fit=cover");
+        }
+        fit();
+        window.addEventListener("resize", fit);
+      })();
+    </script>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
   <body>
@@ -175,13 +199,6 @@
                        placeholder="Name it (default Y-Tamed)" autocomplete="off" spellcheck="false" />
               </div>
               <button type="button" class="btn-ghost small" data-act="pin">Add</button>
-            </li>
-            <li class="step" data-step="uninstall">
-              <div class="grow">
-                <div class="step-title">Remove the YouTube app</div>
-                <p class="step-body">Opens its app info page. Uninstall is your call.</p>
-              </div>
-              <button type="button" class="btn-ghost small" data-act="uninstall">Open</button>
             </li>
           </ol>
 
@@ -616,7 +633,7 @@
         <li class="step"><span class="step-num">1</span><div class="grow"><div class="step-title">Tap <b>Open Shortcuts</b> below</div><p class="step-body">Apple's Shortcuts app opens on a new, empty shortcut.</p></div></li>
         <li class="step"><span class="step-num">2</span><div class="grow"><div class="step-title">Tap <b>Add Action</b>, search <b>Tame for YouTube</b>, tap it</div><p class="step-body">It's listed under Tame Scroll, next to Tame for Reddit, Instagram and the other sites.</p></div></li>
         <li class="step"><span class="step-num">3</span><div class="grow"><div class="step-title">Tap the name at the top, then <b>Add to Home Screen</b></div><p class="step-body">On some versions it's under the share button at the bottom instead.</p></div></li>
-        <li class="step"><span class="step-num">4</span><div class="grow"><div class="step-title">Name it <b>Y-Tamed</b> (R-Tamed for Reddit, and so on) and tap <b>Add</b></div><p class="step-body">A normal-sized icon appears. Put it where the YouTube app was.</p></div></li>
+        <li class="step"><span class="step-num">4</span><div class="grow"><div class="step-title">Name it <b>Y-Tamed</b> (R-Tamed for Reddit, and so on) and tap <b>Add</b></div><p class="step-body">A normal-sized icon appears on your home screen.</p></div></li>
       </ol>
       <button type="button" class="btn-solid small ios-open-shortcuts">Open Shortcuts</button>
     </template>

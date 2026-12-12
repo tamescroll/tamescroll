@@ -1,0 +1,36 @@
+{
+  "locale": "en-US",
+  "name": "Tame Scroll: Calm Browser",
+  "subtitle": "The web, without the feeds",
+  "privacyPolicyUrl": "https://tamescroll.com/privacy.html",
+  "supportUrl": "https://tamescroll.com/",
+  "marketingUrl": "https://tamescroll.com/",
+  "copyright": "2026 tamescroll",
+  "primaryCategory": "UTILITIES",
+  "secondaryCategory": "PRODUCTIVITY",
+  "contentRights": "USES_THIRD_PARTY_CONTENT",
+  "releaseType": "AFTER_APPROVAL",
+  "screenshotSets": {
+    "APP_IPHONE_67": "marketing",
+    "APP_IPAD_PRO_3GEN_129": "marketing-ipad"
+  },
+  "build": {
+    "version": "0.1.151",
+    "number": "186"
+  },
+  "skipTerritories": [
+    "CHN"
+  ],
+  "keywords": "focus,distraction,feed blocker,calm,screen time,autoplay,mindful,wellbeing,attention,detox,habit",
+  "promotionalText": "Open the sites you already use without the endless feeds, autoplay and pop-ups. No account, nothing tracked.",
+  "description": "tamescroll is a calm web browser for the sites you already use. It opens them as cleaned versions of themselves, so you can watch, read and reply without being pulled into an endless feed.\n\nWHAT IT LEAVES OUT\n• Endless and recommended feeds, trending and autoplay\n• Short-video shelves you swipe through\n• Sign-in nags and pop-ups\n• Ads, if you choose: one switch per site blocks them\n\nYOU CHOOSE THE SITES\nType the sites you already use, or search the web from the box at the top. tamescroll never lists or suggests a site to you. Each hidden part of a page has one plain switch, so you bring back only what you want, like comments or subscriptions.\n\nONE BAR ON EVERY SITE\nA small bar at the top takes you home, shows where you are and opens that site's settings. It folds away as you scroll.\n\nOPTIONAL IMAGE BLUR\nIn Settings you can blur thumbnails and images before you see them. The blur runs entirely on your iPhone; nothing you see is sent anywhere.\n\nSIMPLE ENOUGH FOR ANYONE\nBig tiles, no accounts, no setup beyond typing a site's name. Put a site on your home screen with Apple's Shortcuts app and it opens here, cleaned.\n\nPRIVATE BY DESIGN\n• No account, no analytics, no advertising ID\n• Your settings stay on your iPhone\n• Free and open source under the Mozilla Public License 2.0\n\ntamescroll is an independent project. It is not affiliated with, endorsed by or sponsored by any of the sites it opens. You sign in to each site on that site's own page, and that site's terms apply to your account.\n\nPrivacy policy: https://tamescroll.com/privacy.html\nSource code: https://github.com/tamescroll/tamescroll",
+  "ageRating": {
+    "unrestrictedWebAccess": true
+  },
+  "review": {
+    "firstName": "Anas",
+    "lastName": "Khumawala",
+    "email": "tamescroll@proton.me",
+    "notes": "tamescroll is a web browser built on WKWebView. The box at the top of the home screen searches the web or opens any address; the tiles below are sites the user has added (any site), and every page has our own bar on top: home, the address, and that site's settings.\n\nEach site opens its own public website (the mobile site on iPhone, the full site on iPad). tamescroll hides parts of the page (feeds, short-video shelves, autoplay) with content rules, stylesheets and small page scripts. It does not use any site's API, does not download or save media, and does not modify any other app. Ad blocking is one switch per site, chosen by the user (Settings > Sites > the site > Ads, or the shield in the top bar), using Apple's WKContentRuleList plus cosmetic rules and page scripts from the public filter lists (on YouTube, our own small scripts in rules/scriptlets.txt of the open-source repository). The page-hiding rules update as JSON data.\n\nNo account is needed to review the app. To try it: tap Skip on the first screen, type any site (for example wikipedia.org) in the box at the top, or add a site with the + tile. Image blur is optional and off until the user picks it in Settings > Blur: it can blur pictures of women, of men, or both, using an on-device face model. Every image is judged on the iPhone or iPad itself; nothing is stored and nothing is sent anywhere."
+  }
+}

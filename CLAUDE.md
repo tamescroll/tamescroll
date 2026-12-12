@@ -118,6 +118,22 @@ constant once shipped dead as `var IY;` for six rounds.
 **RESTART THE EMULATOR BEFORE BELIEVING A FAILURE OR A TIMING NUMBER.**
 The stale-emulator trap has invented a regression five times.
 
+## STORE SAFETY -- TAME SCROLL SHARES HIJRI FIRST'S ACCOUNTS (his rule, 2026-12-10)
+
+Tame Scroll is on the same Apple and Play accounts as Hijri First, and
+both stores close RELATED accounts too, so a second account does not
+protect it. What protects Hijri First is Tame Scroll never earning a
+closure (severe or repeated violations, ignored warnings):
+1. It stays clearly a browser: search/address box, any site, no
+   platform logo or name in the listing, title or graphics.
+2. Blocking is the user's choice per site; nothing YouTube-specific
+   blocks ads by default.
+3. Fix every rejection; never resubmit the same thing unchanged, never
+   argue a policy call.
+4. A policy WARNING about Tame Scroll from either store: tell him the
+   same day and propose pulling it voluntarily before it becomes a
+   strike.
+
 ## THE APPLE KEY -- HIJRI FIRST SHARES THE TEAM (his rule, 2026-11-22)
 
 The App Store Connect key in the repo secrets (`APPLE_API_KEY_*`) has the
