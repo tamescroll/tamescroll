@@ -8,7 +8,7 @@
   "copyright": "2026 tamescroll",
   "primaryCategory": "UTILITIES",
   "secondaryCategory": "PRODUCTIVITY",
-  "contentRights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+  "contentRights": "USES_THIRD_PARTY_CONTENT",
   "releaseType": "AFTER_APPROVAL",
   "screenshotSets": {
     "APP_IPHONE_67": "marketing",
@@ -31,6 +31,6 @@
     "firstName": "Anas",
     "lastName": "Khumawala",
     "email": "tamescroll@proton.me",
-    "notes": "tamescroll is a web browser built on WKWebView. The box at the top of the home screen searches the web or opens any address; the tiles below are sites the user has added (any site), and every page has our own bar on top: home, the address, and that site's settings.\n\nEach site opens its own public mobile website. tamescroll hides parts of the page (feeds, short-video shelves, autoplay) with content rules and stylesheets, and can blur images on the device. It does not use any site's API, does not download or save media, and does not modify any other app. Ad blocking is one switch per site, chosen by the user (Settings > Sites > the site > Ads, or the shield in the top bar), using Apple's WKContentRuleList. The page-hiding rules update as JSON data.\n\nNo account is needed to review the app. To try it: tap Skip on the first screen, type any site (for example wikipedia.org) in the box at the top, or add a site with the + tile. Image blur is in Settings > Blur."
+    "notes": "tamescroll is a web browser built on WKWebView. The box at the top of the home screen searches the web or opens any address; the tiles below are sites the user has added (any site), and every page has our own bar on top: home, the address, and that site's settings.\n\nEach site opens its own public website (the mobile site on iPhone, the full site on iPad). tamescroll hides parts of the page (feeds, short-video shelves, autoplay) with content rules, stylesheets and small page scripts. It does not use any site's API, does not download or save media, and does not modify any other app. Ad blocking is one switch per site, chosen by the user (Settings > Sites > the site > Ads, or the shield in the top bar), using Apple's WKContentRuleList plus cosmetic rules and page scripts from the public filter lists (on YouTube, our own small scripts in rules/scriptlets.txt of the open-source repository). The page-hiding rules update as JSON data.\n\nNo account is needed to review the app. To try it: tap Skip on the first screen, type any site (for example wikipedia.org) in the box at the top, or add a site with the + tile. Image blur is optional and off until the user picks it in Settings > Blur: it can blur pictures of women, of men, or both, using an on-device face model. Every image is judged on the iPhone or iPad itself; nothing is stored and nothing is sent anywhere."
   }
 }

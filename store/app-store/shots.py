@@ -125,6 +125,13 @@ def main():
     stub_base = (json.dumps(PLATFORMS), json.dumps(surfaces()))
     chosen = json.dumps([p["id"] for p in PLATFORMS] if IPAD else ["youtube", "reddit", "x"])
     done = f"localStorage.setItem('tamescroll.chosen', {json.dumps(chosen)});"
+    # The home screenshot shows plain sites someone would pin, not the
+    # platforms Tame Scroll tames (store review, 2026-12-12).
+    favs = [("https://www.wikipedia.org/", "Wikipedia"), ("https://www.bbc.com/news", "BBC News"),
+            ("https://www.khanacademy.org/", "Khan Academy"), ("https://www.gutenberg.org/", "Project Gutenberg"),
+            ("https://weather.com/", "Weather"), ("https://www.allrecipes.com/", "Recipes")][: 6 if IPAD else 4]
+    library = json.dumps({"bookmarks": [{"u": u, "t": t, "at": 1, "pin": True} for u, t in favs], "history": []})
+    home = done + f"localStorage.setItem('tamescroll.library', {json.dumps(library)}); localStorage.setItem('tamescroll.favs.seeded', '1');"
     OUT.mkdir(exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
@@ -150,9 +157,8 @@ def main():
         ctx.close()
 
         # 2. Home: search box and the user's sites.
-        ctx, p = page(done)
-        if not IPAD:  # the iPad's wider home has room for the home-screen tip
-            p.click("#ios-home-hide")
+        ctx, p = page(home)
+        p.click("#ios-home-hide")
         p.wait_for_timeout(400)
         save("2-home.png", p)
         ctx.close()
