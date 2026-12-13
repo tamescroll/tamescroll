@@ -495,7 +495,42 @@ pub(crate) const LOGIN_NAGS_SURFACE: &str = "login_nags";
 /// Platforms where the sign-in pop-up script is confirmed on mobile web.
 const LOGIN_NAGS_PLATFORMS: &[&str] = &[];
 
+/// Instagram's home is its following-only feed while this is hidden
+/// (app/gaze/src/page/instagram-nav.mjs). Page code, not a rule, so it is
+/// listed here and not in rules/instagram.txt: a rules OTA would hand
+/// older builds a switch that does nothing.
+pub(crate) const IG_SUGGESTED_SURFACE: &str = "suggested";
+/// Opt-in modes (ZV 2026-12-13, "sure, add those switches"), named as
+/// what they DO, so On turns the mode on and a phone that never saw them
+/// (no id in its stored list) has both off with no migration: "messages
+/// only" makes home the inbox; "hide AI" hides posts carrying Instagram's
+/// AI label -- only labelled ones, and the switch's words say so.
+pub(crate) const IG_MESSAGES_ONLY: &str = "messages_only";
+pub(crate) const IG_HIDE_AI: &str = "hide_ai";
+
 fn page_surfaces(platform_id: &str) -> Vec<SurfaceInfo> {
+    if platform_id == "instagram" {
+        // Hidden by default, like every surface: measured on ZV's Redmi
+        // 2026-12-13, the algorithmic home was 22 suggested posts and 5
+        // ads in 29, the following feed none of either.
+        return vec![
+            SurfaceInfo {
+                id: IG_SUGGESTED_SURFACE.to_string(),
+                label: "Suggested posts".to_string(),
+                default_shown: false,
+            },
+            SurfaceInfo {
+                id: IG_MESSAGES_ONLY.to_string(),
+                label: "Messages only".to_string(),
+                default_shown: false,
+            },
+            SurfaceInfo {
+                id: IG_HIDE_AI.to_string(),
+                label: "Hide posts labelled as AI".to_string(),
+                default_shown: false,
+            },
+        ];
+    }
     if LOGIN_NAGS_PLATFORMS.contains(&platform_id) {
         return vec![SurfaceInfo {
             id: LOGIN_NAGS_SURFACE.to_string(),
@@ -521,6 +556,20 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     // phone site has none, so only www runs it.
     if platform_id == "youtube" && host.eq_ignore_ascii_case("www.youtube.com") && !has("shorts") {
         out.push(("youtube-shorts-chip", "youtube-shorts-chip"));
+    }
+    // Instagram's reels feed and algorithmic home (instagram-nav.mjs): the
+    // same doors YouTube's shorts redirect has, each on its own switch.
+    if platform_id == "instagram" && !has("reels") {
+        out.push(("instagram-reels", "instagram-reels"));
+    }
+    if platform_id == "instagram" && !has(IG_SUGGESTED_SURFACE) {
+        out.push(("instagram-following", "instagram-following"));
+    }
+    if platform_id == "instagram" && has(IG_MESSAGES_ONLY) {
+        out.push(("instagram-messages", "instagram-messages"));
+    }
+    if platform_id == "instagram" && has(IG_HIDE_AI) {
+        out.push(("instagram-ai", "instagram-ai"));
     }
     if page_surfaces(platform_id).iter().any(|s| s.id == LOGIN_NAGS_SURFACE) && !has(LOGIN_NAGS_SURFACE) {
         let kill_id: &'static str = match platform_id {
@@ -1381,6 +1430,23 @@ pub(crate) fn link_host_belongs(platform: &str, host: &str) -> bool {
             h.as_str(),
             "youtube.com" | "www.youtube.com" | "m.youtube.com" | "youtu.be"
         ),
+        // 1152: every site's links (ZV 2026-11-29). The same hosts as the
+        // manifest's VIEW filters and MainActivity linkHosts; the test
+        // links_we_claim_are_links_we_open holds the three together.
+        "reddit" => matches!(h.as_str(), "reddit.com" | "www.reddit.com" | "old.reddit.com" | "m.reddit.com"),
+        "x" => matches!(
+            h.as_str(),
+            "x.com" | "www.x.com" | "mobile.x.com" | "twitter.com" | "www.twitter.com" | "mobile.twitter.com"
+        ),
+        "tiktok" => matches!(
+            h.as_str(),
+            "tiktok.com" | "www.tiktok.com" | "m.tiktok.com" | "vm.tiktok.com" | "vt.tiktok.com"
+        ),
+        "instagram" => matches!(h.as_str(), "instagram.com" | "www.instagram.com" | "m.instagram.com"),
+        "facebook" => matches!(h.as_str(), "facebook.com" | "www.facebook.com" | "m.facebook.com"),
+        "twitch" => matches!(h.as_str(), "twitch.tv" | "www.twitch.tv" | "m.twitch.tv"),
+        "linkedin" => matches!(h.as_str(), "linkedin.com" | "www.linkedin.com"),
+        "pinterest" => matches!(h.as_str(), "pinterest.com" | "www.pinterest.com"),
         _ => false,
     }
 }
@@ -1438,6 +1504,9 @@ fn launcher_query_for_open(url: &tauri::Url) -> Option<String> {
 /// are already the platform's own pages). Query params other than the
 /// id are carried across -- `t=` for a timestamp matters to the user.
 pub(crate) fn canonical_link_url(platform: &str, u: tauri::Url) -> tauri::Url {
+    if platform == "instagram" {
+        return instagram_link_url(u);
+    }
     if platform != "youtube" {
         return u;
     }
@@ -1469,6 +1538,32 @@ pub(crate) fn canonical_link_url(platform: &str, u: tauri::Url) -> tauri::Url {
             }
         }
     }
+    out
+}
+
+/// A REEL IS A POST (ZV 2026-12-13, "reels are done for"): a shared
+/// `/reels/<id>/` opens Instagram's swipe feed at that reel; `/reel/<id>/`
+/// is the same reel alone, with no swipe. Links from outside take the
+/// second door; in-page routes are instagram-nav.mjs's. Applied whatever
+/// the Reels switch says, like YouTube's shorts link: the reel the link
+/// names is still what opens.
+fn instagram_link_url(u: tauri::Url) -> tauri::Url {
+    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
+    if host != "instagram.com" && !host.ends_with(".instagram.com") {
+        return u;
+    }
+    let Some(rest) = u.path().strip_prefix("/reels/") else {
+        return u;
+    };
+    let id = rest.trim_end_matches('/');
+    let ok = id.len() >= 5
+        && id.len() <= 64
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if !ok {
+        return u;
+    }
+    let mut out = u.clone();
+    out.set_path(&format!("/reel/{id}/"));
     out
 }
 
@@ -2991,9 +3086,51 @@ mod tests {
         for h in ["youtube.com.evil.example", "notyoutube.com", "example.com", ""] {
             assert!(!link_host_belongs("youtube", h), "{h} must be refused");
         }
-        // No other platform accepts links yet; the manifest claims none.
-        assert!(!link_host_belongs("reddit", "www.reddit.com"));
+        // A link may pick the page, never the platform: another site's
+        // host must not steer a tile (1152 opened links for all nine).
+        assert!(link_host_belongs("reddit", "www.reddit.com"));
+        assert!(link_host_belongs("instagram", "www.instagram.com"));
+        assert!(!link_host_belongs("reddit", "youtube.com"));
+        assert!(!link_host_belongs("instagram", "instagram.com.evil.example"));
         assert!(!link_host_belongs("nope", "youtube.com"));
+    }
+
+    /// THE THREE LISTS OF LINK HOSTS ARE ONE LIST. The manifest decides
+    /// which links Android offers us, MainActivity linkHosts decides which
+    /// tile a link opens, and link_host_belongs decides whether open_platform
+    /// honours it. A host in the manifest but missing from either of the
+    /// others is a link we take from the person's chat app and then drop.
+    #[test]
+    fn links_we_claim_are_links_we_open() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("gen/android/app/src/main");
+        let manifest = std::fs::read_to_string(root.join("AndroidManifest.xml")).unwrap();
+        let kotlin = std::fs::read_to_string(root.join("java/app/tamescroll/client/MainActivity.kt")).unwrap();
+        let claimed: Vec<&str> = manifest
+            .split("android:host=\"")
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap())
+            .collect();
+        assert!(claimed.len() >= 30, "manifest hosts not found: {claimed:?}");
+        let block = kotlin.split("private val linkHosts = mapOf(").nth(1).unwrap();
+        let block = block.split("\n  )").next().unwrap();
+        let mapped: Vec<(String, String)> = block
+            .split(" to ")
+            .collect::<Vec<_>>()
+            .windows(2)
+            .map(|w| {
+                let host = w[0].rsplit('"').nth(1).unwrap().to_string();
+                let id = w[1].split('"').nth(1).unwrap().to_string();
+                (host, id)
+            })
+            .collect();
+        assert_eq!(mapped.len(), claimed.len(), "linkHosts {mapped:?} vs manifest {claimed:?}");
+        for host in &claimed {
+            let (_, id) = mapped
+                .iter()
+                .find(|(h, _)| h == host)
+                .unwrap_or_else(|| panic!("{host} is claimed in the manifest but not in MainActivity linkHosts"));
+            assert!(link_host_belongs(id, host), "{host} opens the {id} tile but link_host_belongs refuses it");
+        }
     }
 
     /// Android opens m.youtube.com directly instead of taking YouTube's
@@ -3079,6 +3216,23 @@ mod tests {
             canonical_link_url("reddit", u("https://youtu.be/x")).as_str(),
             "https://youtu.be/x"
         );
+    }
+
+    #[test]
+    fn an_instagram_reels_link_opens_the_reel_alone() {
+        let u = |s: &str| tauri::Url::parse(s).unwrap();
+        assert_eq!(
+            canonical_link_url("instagram", u("https://www.instagram.com/reels/DAbc12_-x/?igsh=1")).as_str(),
+            "https://www.instagram.com/reel/DAbc12_-x/?igsh=1"
+        );
+        for keep in [
+            "https://www.instagram.com/reel/DAbc12_-x/",
+            "https://www.instagram.com/reels/",
+            "https://www.instagram.com/p/DAbc12_-x/",
+            "https://www.instagram.com/nasa/reels/",
+        ] {
+            assert_eq!(canonical_link_url("instagram", u(keep)).as_str(), keep);
+        }
     }
 
     /// The gap the owner hit 2026-08-25: the engine held EasyList,
@@ -3352,9 +3506,34 @@ mod tests {
         let chip_killed = parse_kill(r#"{"disabledScripts":["youtube-shorts-chip"]}"#);
         assert!(page_script_ids("youtube", "www.youtube.com", &[], &chip_killed).is_empty());
         // Nothing unconfirmed on mobile web runs or is offered: sign-in
-        // pop-ups, Instagram suggested posts, LinkedIn's feed.
-        for (id, host) in [("x", "x.com"), ("instagram", "www.instagram.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
+        // pop-ups, LinkedIn's feed.
+        // Instagram's reels and following doors (instagram-nav.mjs) run by
+        // default and each stops when its own switch brings the part back.
+        let ig = |shown: &[&str]| {
+            let shown: Vec<String> = shown.iter().map(|s| s.to_string()).collect();
+            page_script_ids("instagram", "www.instagram.com", &shown, &none)
+        };
+        assert_eq!(ig(&[]), vec!["instagram-reels", "instagram-following"]);
+        assert_eq!(ig(&["reels"]), vec!["instagram-following"]);
+        assert_eq!(ig(&["suggested"]), vec!["instagram-reels"]);
+        assert!(ig(&["reels", "suggested"]).is_empty());
+        // The opt-in modes run only when switched ON (in the list).
+        assert_eq!(
+            ig(&["reels", "suggested", "messages_only", "hide_ai"]),
+            vec!["instagram-messages", "instagram-ai"]
+        );
+        let listed = surfaces("instagram".into());
+        for id in [IG_SUGGESTED_SURFACE, IG_MESSAGES_ONLY, IG_HIDE_AI] {
+            assert!(listed.iter().any(|s| s.id == id && !s.default_shown), "{id}");
+        }
+        let ig_killed = parse_kill(
+            r#"{"disabledScripts":["instagram-reels","instagram-following","instagram-messages","instagram-ai"]}"#,
+        );
+        assert!(page_script_ids("instagram", "www.instagram.com", &[], &ig_killed).is_empty());
+        for (id, host) in [("x", "x.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
             assert!(page_script_ids(id, host, &[], &none).is_empty(), "{id}");
+        }
+        for id in ["x", "instagram", "facebook", "linkedin", "youtube"] {
             assert!(!surfaces(id.into()).iter().any(|s| s.id == LOGIN_NAGS_SURFACE), "{id}");
         }
     }

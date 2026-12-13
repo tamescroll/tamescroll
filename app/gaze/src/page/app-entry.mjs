@@ -8,6 +8,8 @@
 
 import { start as loginNags } from './login-nags.mjs';
 import { start as instagramSuggested } from './instagram-suggested.mjs';
+import { startReels as instagramReels, startFollowing as instagramFollowing, startMessagesOnly as instagramMessages } from './instagram-nav.mjs';
+import { start as instagramAi } from './instagram-ai.mjs';
 import { start as linkedinFeed } from './linkedin-feed.mjs';
 import { start as redditDiscovery } from './reddit-discovery.mjs';
 import { toNewReddit } from './old-reddit.mjs';
@@ -17,6 +19,10 @@ import { startStatus } from './hidden-status.mjs';
 const SCRIPTS = {
   'login-nags': loginNags,
   'instagram-suggested': instagramSuggested,
+  'instagram-reels': instagramReels,
+  'instagram-following': instagramFollowing,
+  'instagram-messages': instagramMessages,
+  'instagram-ai': instagramAi,
   'linkedin-feed': linkedinFeed,
   'reddit-discovery': redditDiscovery,
   'old-reddit': toNewReddit,
