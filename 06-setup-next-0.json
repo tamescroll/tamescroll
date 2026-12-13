@@ -1,0 +1,27 @@
+[
+ {
+  "content_required": false,
+  "AXValue": null,
+  "pid": 16329,
+  "traits": [
+   "None"
+  ],
+  "title": null,
+  "role_description": "application",
+  "help": null,
+  "AXFrame": "{{0, 0}, {440, 956}}",
+  "AXUniqueId": null,
+  "enabled": true,
+  "custom_actions": [],
+  "type": "Application",
+  "subrole": null,
+  "frame": {
+   "y": 0,
+   "x": 0,
+   "width": 440,
+   "height": 956
+  },
+  "AXLabel": "tamescroll",
+  "role": "AXApplication"
+ }
+]

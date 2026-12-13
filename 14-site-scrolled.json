@@ -1,0 +1,130 @@
+[
+ {
+  "content_required": false,
+  "AXUniqueId": null,
+  "AXValue": null,
+  "help": null,
+  "AXFrame": "{{0, 0}, {440, 956}}",
+  "type": "Application",
+  "custom_actions": [],
+  "pid": 23172,
+  "frame": {
+   "width": 440,
+   "x": 0,
+   "y": 0,
+   "height": 956
+  },
+  "role_description": "application",
+  "traits": [
+   "None"
+  ],
+  "title": null,
+  "enabled": true,
+  "subrole": null,
+  "AXLabel": "tamescroll",
+  "role": "AXApplication"
+ },
+ {
+  "title": null,
+  "pid": 23172,
+  "custom_actions": [],
+  "enabled": true,
+  "AXValue": null,
+  "content_required": false,
+  "role": "AXButton",
+  "type": "Button",
+  "AXLabel": "Home",
+  "AXFrame": "{{4, 66}, {44, 44}}",
+  "frame": {
+   "y": 66,
+   "x": 4,
+   "height": 44,
+   "width": 44
+  },
+  "AXUniqueId": null,
+  "role_description": "button",
+  "help": null,
+  "subrole": null,
+  "traits": [
+   "Button",
+   "Scrollable"
+  ]
+ },
+ {
+  "enabled": true,
+  "role": "AXButton",
+  "help": "Search or type a site",
+  "custom_actions": [],
+  "AXLabel": "wikipedia.org",
+  "subrole": null,
+  "content_required": false,
+  "AXFrame": "{{52, 70}, {336, 36}}",
+  "AXValue": null,
+  "role_description": "button",
+  "AXUniqueId": null,
+  "frame": {
+   "height": 36,
+   "y": 70,
+   "width": 336,
+   "x": 52
+  },
+  "type": "Button",
+  "title": null,
+  "traits": [
+   "Button",
+   "Scrollable"
+  ],
+  "pid": 23172
+ },
+ {
+  "custom_actions": [],
+  "AXValue": null,
+  "role_description": "button",
+  "pid": 23172,
+  "frame": {
+   "width": 44,
+   "y": 66,
+   "x": 392,
+   "height": 44
+  },
+  "traits": [
+   "Button",
+   "Scrollable"
+  ],
+  "role": "AXButton",
+  "AXFrame": "{{392, 66}, {44, 44}}",
+  "title": null,
+  "type": "Button",
+  "enabled": true,
+  "help": null,
+  "content_required": false,
+  "subrole": null,
+  "AXLabel": "What's hidden on this site",
+  "AXUniqueId": null
+ },
+ {
+  "type": "Group",
+  "AXLabel": "Toolbar",
+  "AXValue": null,
+  "role": "AXGroup",
+  "help": null,
+  "enabled": true,
+  "custom_actions": [],
+  "AXFrame": "{{0, 912}, {440, 44}}",
+  "content_required": false,
+  "frame": {
+   "height": 44,
+   "y": 912,
+   "x": 0,
+   "width": 440
+  },
+  "pid": 23172,
+  "AXUniqueId": "Toolbar",
+  "role_description": "group",
+  "traits": [
+   "Scrollable"
+  ],
+  "title": null,
+  "subrole": null
+ }
+]

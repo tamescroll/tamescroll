@@ -1,0 +1,27 @@
+[01 tour] []
+tap get started 220 788
+[02 hours-2] [('tamescroll', 'Application')]
+[03 hours-6] [('tamescroll', 'Application')]
+tap continue 220 788
+[04 give-time] [('tamescroll', 'Application')]
+tap sleep chip 108 600
+[05 sleep-picked] [('tamescroll', 'Application')]
+tap continue 220 788
+[06 setup-next-0] [('tamescroll', 'Application')]
+tap continue 220 788
+[07 setup-next-1] [('tamescroll', 'Application')]
+tap continue 220 788
+[08 setup-next-2] [('tamescroll', 'Application')]
+tap continue 220 788
+[09 setup-next-3] [('tamescroll', 'Application')]
+tap continue 220 788
+[10 setup-next-4] [('tamescroll', 'Application')]
+tap continue 220 788
+[11 after-setup] [('tamescroll', 'Application')]
+recorded preview-out/take1-setup.mp4 30920081
+[12 launcher] [('tamescroll', 'Application')]
+tap search box 200 252
+[13 site] [('tamescroll', 'Application'), ('Home', 'Button'), ('wikipedia.org', 'Button'), ("What's hidden on this site", 'Button'), ('Toolbar', 'Group')]
+[14 site-scrolled] [('tamescroll', 'Application'), ('Home', 'Button'), ('wikipedia.org', 'Button'), ("What's hidden on this site", 'Button'), ('Toolbar', 'Group')]
+recorded preview-out/take2-search.mp4 6510326
+done
