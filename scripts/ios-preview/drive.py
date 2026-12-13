@@ -123,53 +123,62 @@ def relaunch(*args):
     run("xcrun", "simctl", "launch", UDID, BUNDLE, *args, check=True)
 
 
-# --- Take 1: first open, the tour, the launcher, a tile -------------------
-rec = Recording("take1-first-open")
+def tap(x, y, wait=2.0, why=""):
+    log("tap", why, x, y)
+    idb("ui", "tap", str(x), str(y))
+    time.sleep(wait)
+
+
+def reinstall():
+    app = os.environ["TS_APP"]
+    run("xcrun", "simctl", "terminate", UDID, BUNDLE)
+    run("xcrun", "simctl", "uninstall", UDID, BUNDLE)
+    run("xcrun", "simctl", "install", UDID, app, check=True)
+
+
+# The web view's buttons are not in idb's accessibility tree (run 2 found
+# only the native top bar), so taps aim by point on the 440x956 screen.
+GET_STARTED = (220, 788)
+SKIP = (220, 841)
+
+# --- Take 1: the tour, then each step of setup --------------------------
+reinstall()
+rec = Recording("take1-tour")
 relaunch()
 time.sleep(14)  # the tour's own demo plays: a feed folding away
 snap("tour")
-for i in range(8):
-    t = snap(f"onboard-{i}")
-    if find(t, "Search privately or type a site"):
-        break
-    if not tap_label("Get started", "Next", "Continue", "Done", "Finish", "Start", "Skip", wait=2.5):
-        swipe(200, 700, 200, 300)
-time.sleep(3)
-t = snap("launcher")
-# A tile: whatever the launcher's first site button is called.
-tap_label("YouTube", "Reddit", wait=8)
-snap("site")
-for _ in range(3):
-    swipe(215, 760, 215, 300, wait=1.5)
-snap("site-scrolled")
+tap(*GET_STARTED, wait=3, why="get started")
+for i in range(7):
+    snap(f"setup-{i}")
+    tap(*GET_STARTED, wait=3, why="primary button")
+snap("after-setup")
 time.sleep(2)
 rec.stop()
 
-# --- Take 2: short videos, opened straight, swipe up --------------------
-rec = Recording("take2-shorts")
-relaunch("--ts-open=youtube", "--ts-page=https://m.youtube.com/shorts")
-time.sleep(14)
-snap("shorts")
-for _ in range(3):
-    swipe(215, 760, 215, 200, wait=1.8)
-snap("shorts-after-swipes")
-rec.stop()
-
-# --- Take 3: a site's home, scrolled ------------------------------------
-rec = Recording("take3-site-home")
-relaunch("--ts-open=youtube")
-time.sleep(12)
-snap("home")
-for _ in range(3):
-    swipe(215, 760, 215, 300, wait=1.5)
-snap("home-scrolled")
-rec.stop()
-
-# --- Take 4: the launcher alone, settled --------------------------------
-rec = Recording("take4-launcher")
+# --- Take 2: skip setup, the launcher, then poke around -----------------
+reinstall()
+rec = Recording("take2-launcher")
 relaunch()
-time.sleep(10)
-snap("launcher-again")
-time.sleep(4)
+time.sleep(8)
+tap(*SKIP, wait=5, why="skip")
+snap("launcher")
+swipe(220, 700, 220, 350, wait=2)
+snap("launcher-scrolled")
+swipe(220, 350, 220, 750, wait=2)
+for y in (300, 420, 540, 660):
+    tap(110, y, wait=6, why="tile guess")
+    snap(f"after-tap-{y}")
+    relaunch()
+    time.sleep(6)
+rec.stop()
+
+# --- Take 3: short videos, opened straight, swipe up --------------------
+rec = Recording("take3-shorts")
+relaunch("--ts-open=youtube", "--ts-page=https://m.youtube.com/shorts")
+time.sleep(25)
+snap("shorts")
+for _ in range(2):
+    swipe(215, 760, 215, 200, wait=2)
+snap("shorts-after-swipes")
 rec.stop()
 log("done")

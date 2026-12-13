@@ -148,7 +148,7 @@ jobs:
           xcrun simctl status_bar "$D" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
           xcrun simctl install "$D" "$APP"
           idb connect "$D" || true
-          python3 scripts/ios-preview/drive.py "$D" "$BUNDLE" preview-out
+          TS_APP="$APP" python3 scripts/ios-preview/drive.py "$D" "$BUNDLE" preview-out
 
       - name: Publish the takes to the ci/ios-preview branch
         if: always()
