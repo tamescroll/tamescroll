@@ -1,0 +1,173 @@
+name: iOS preview footage
+
+# Records the real iPhone app in the simulator for the App Store app
+# preview (Apple wants footage captured from the app itself: no hands, no
+# devices). Builds the same debug simulator app as ios.yml, then
+# scripts/ios-preview/drive.py taps and swipes it with idb while simctl
+# records. The takes go to the ci/ios-preview branch and the artifact.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - scripts/ios-preview/**
+      - .github/workflows/ios-preview.yml
+
+concurrency:
+  group: ios-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    name: Record preview footage
+    runs-on: macos-15
+    permissions:
+      contents: write
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      # App Store Connect refuses uploads built with an SDK older than
+      # iOS 26 (first upload, 2026-10-27), so use the newest Xcode 26
+      # on the runner. The simulator job uses the same one, so what CI
+      # tests is what ships.
+      - name: Xcode 26
+        working-directory: .
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          [ -n "$X" ] || { echo "no Xcode 26 on this runner:"; ls /Applications | grep -i xcode; exit 1; }
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim,aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: ios-sim
+
+      - name: Tools
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate the Xcode project
+        run: pnpm tauri ios init --ci
+
+      # tauri ios init writes Tauri's own placeholder icon; ours lives in
+      # icons/ios (full-bleed and opaque, iOS rounds the corners itself).
+      - name: Our app icon
+        run: |
+          SET=src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset
+          for f in "$SET"/*.png; do
+            n=$(basename "$f")
+            [ -f "src-tauri/icons/ios/$n" ] || { echo "no icons/ios/$n"; exit 1; }
+            cp "src-tauri/icons/ios/$n" "$f"
+          done
+          ls "$SET"
+
+      # iPhone only for now: an iPad listing needs its own screenshots and
+      # the launcher has no iPad layout. tauri ios init asks for both.
+      - name: iPhone only
+        run: |
+          cd src-tauri/gen/apple
+          grep -rl "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | while read -r f; do
+            sed -i '' -E 's/TARGETED_DEVICE_FAMILY( *[:=] *)"?1,2"?/TARGETED_DEVICE_FAMILY\1"1"/' "$f"
+          done
+          grep -rh "TARGETED_DEVICE_FAMILY" --include=project.yml --include=project.pbxproj . | sort | uniq -c
+          ! grep -rq 'TARGETED_DEVICE_FAMILY.*1,2' --include=project.yml --include=project.pbxproj .
+
+      # The blur's Core ML models must answer like Android's TFLite ones.
+      # coremltools ships its Core ML runtime bindings for set Python
+      # versions only; the runner's newest Python has none.
+      - uses: actions/setup-python@v5
+        id: py312
+        with:
+          python-version: '3.12'
+          update-environment: false
+      - name: Blur models match Android
+        run: |
+          "${{ steps.py312.outputs.python-path }}" -m venv "$RUNNER_TEMP/ct"
+          "$RUNNER_TEMP/ct/bin/pip" install -q "coremltools==9.0" "numpy<2.4"
+          "$RUNNER_TEMP/ct/bin/python" src-tauri/ios-models/parity.py src-tauri/ios-models
+
+      # The blur models and the App Shortcuts are not in Tauri's project
+      # template, so they are added to project.yml and the project
+      # regenerated. No widgets: shortcuts only (ZV, 2026-11-24).
+      - name: App Shortcuts and blur models
+        run: |
+          cd src-tauri/gen/apple
+          python3 ../../ios-models/add-to-project.py
+          python3 ../../ios-shortcuts/add-to-project.py
+          xcodegen generate
+          grep -q "faceres.mlpackage" *.xcodeproj/project.pbxproj
+          grep -q "TameShortcuts.swift" *.xcodeproj/project.pbxproj
+
+      - name: Build for the simulator
+        run: pnpm tauri ios build --debug --target aarch64-sim --ci
+
+      - name: idb
+        working-directory: .
+        run: |
+          brew tap facebook/fb
+          brew install idb-companion
+          python3 -m pip install --break-system-packages fb-idb || python3 -m pip install fb-idb
+          which idb idb_companion
+
+      - name: Record
+        working-directory: .
+        run: |
+          APP=$(find app/src-tauri/gen/apple -name '*.app' -type d -path '*sim*' | head -1)
+          [ -n "$APP" ] || APP=$(find app/src-tauri/gen/apple -name '*.app' -type d | head -1)
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          # The 6.9-inch iPhone Apple lists first; dark, clock at 9:41.
+          D=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[6-7] Pro Max' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          [ -n "$D" ] || D=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "device $D app $APP bundle $BUNDLE"
+          xcrun simctl boot "$D"
+          xcrun simctl bootstatus "$D" -b
+          xcrun simctl ui "$D" appearance dark || true
+          xcrun simctl status_bar "$D" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$D" "$APP"
+          idb connect "$D" || true
+          python3 scripts/ios-preview/drive.py "$D" "$BUNDLE" preview-out
+
+      - name: Publish the takes to the ci/ios-preview branch
+        if: always()
+        working-directory: .
+        run: |
+          [ -d preview-out ] || { echo "nothing recorded"; exit 0; }
+          cd preview-out
+          echo "${{ github.sha }}" > SHA
+          git init -q -b ci/ios-preview
+          git -c user.name=ci -c user.email=ci@localhost add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "iOS preview footage for ${{ github.sha }}"
+          for i in 1 2 3 4; do
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci/ios-preview && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-preview-footage
+          path: preview-out/
+          if-no-files-found: ignore
