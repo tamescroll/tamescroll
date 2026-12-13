@@ -49,3 +49,26 @@ test('a swipe player found on screen always leaves', async () => {
   assert.equal(reelPlayerExit('/results', '?search_query=shorts'), '/');
   assert.match(REEL_PLAYER_SELECTOR, /ytm-reel-player-renderer/);
 });
+
+test('one Short, no feed: open a Short from anywhere, never step to another', async () => {
+  const { shortIdOf, shortsSoloExitFor, SHORTS_CAROUSEL_SELECTOR, REEL_PLAYER_SELECTOR } =
+    await import('../src/shorts-redirect.mjs');
+  assert.equal(shortIdOf('/shorts/5LQt0DHNt84'), '5LQt0DHNt84');
+  assert.equal(shortIdOf('/shorts/5LQt0DHNt84/'), '5LQt0DHNt84');
+  assert.equal(shortIdOf('/shorts'), null);
+  assert.equal(shortIdOf('/watch'), null);
+  const base = 'https://m.youtube.com/results?search_query=cats';
+  // Opening a Short from search, a link or a hard load: let it through.
+  assert.equal(shortsSoloExitFor('/shorts/5LQt0DHNt84', base, null), null);
+  assert.equal(shortsSoloExitFor('/shorts/5LQt0DHNt84', base, '5LQt0DHNt84'), null);
+  // The feed stepping to the next Short goes back to the one allowed.
+  assert.equal(shortsSoloExitFor('/shorts/rYmRDYC1N1A', base, '5LQt0DHNt84'), '/shorts/5LQt0DHNt84');
+  // The bare feed still goes home; other pages and sites are untouched.
+  assert.equal(shortsSoloExitFor('/shorts', base, null), '/');
+  assert.equal(shortsSoloExitFor('/shorts/', base, '5LQt0DHNt84'), '/');
+  assert.equal(shortsSoloExitFor('/watch?v=abcdefg', base, '5LQt0DHNt84'), null);
+  assert.equal(shortsSoloExitFor('https://example.com/shorts/abcdefg', base, 'zzzzzzz'), null);
+  // Today's carousel tag is what the lock and the player door look for.
+  assert.match(SHORTS_CAROUSEL_SELECTOR, /shorts-carousel/);
+  assert.match(REEL_PLAYER_SELECTOR, /shorts-carousel/);
+});

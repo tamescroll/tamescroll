@@ -108,7 +108,7 @@ import {
 import * as videoRegion from './video-region.mjs';
 import { createTextMatcher } from './text-signals.mjs';
 import { buildReport, reportViolations, platformOf, pageKind, imgDiagRead } from './diag-report.mjs';
-import { shortsExitFor, reelPlayerExit, REEL_PLAYER_SELECTOR } from './shorts-redirect.mjs';
+import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR, SHORTS_CAROUSEL_SELECTOR } from './shorts-redirect.mjs';
 import { planForMode, rotateBudget } from './pipeline-plan.mjs';
 import { createWorkerClient } from './worker-client.mjs';
 import { createNativeImageEngine } from './native-images.mjs';
@@ -180,24 +180,42 @@ if (
     //      swipe feed never mounts and Back returns to where he was;
     //   3. the tick catches everything else (a server redirect, a
     //      navigation the first two never saw).
+    // ONE SHORT, NO FEED (2026-12-13; was "a Short is a video", which
+    // YouTube now refuses with a server redirect -- see shorts-redirect.mjs).
+    // A Short plays in YouTube's own player, ALONE:
+    //   - the bare /shorts feed still goes home;
+    //   - `soloId` is the one Short this page may show, set on a hard
+    //     load at /shorts/<id> and whenever the router opens a Short from
+    //     a page that is not one;
+    //   - the click hook, the history hook and the tick send any step to
+    //     ANOTHER Short back to soloId;
+    //   - the swipe, wheel and arrow keys that move the carousel are
+    //     swallowed before YouTube sees them (measured: 2 swipes x 2 ids
+    //     stayed put; tap to pause still works; the Short loops).
+    var soloId = tsPagePlatform === 'youtube' ? shortIdOf(location.pathname) : null;
     var shortsToWatch = function () {
       if (tsPagePlatform !== 'youtube') return false;
-      var w = shortsExitFor(location.pathname + location.search, location.href);
-      if (!w) return false;
+      var here = shortIdOf(location.pathname);
+      var w = shortsSoloExitFor(location.pathname + location.search, location.href, soloId);
+      if (!w) {
+        if (here && !soloId) soloId = here;
+        if (!here) soloId = null;
+        return false;
+      }
       location.replace(w);
       return true;
     };
     // 4. the player itself: a visible swipe player at an address none of
-    //    the doors recognised still leaves (watch pages never hold one).
+    //    the doors recognised still leaves (a Short's own page is allowed).
     var reelToWatch = function () {
       if (tsPagePlatform !== 'youtube' || /^\/watch/.test(location.pathname)) return false;
+      if (shortIdOf(location.pathname)) return false;
       var els = document.querySelectorAll(REEL_PLAYER_SELECTOR);
       for (var i = 0; i < els.length; i++) {
         var r = els[i].getBoundingClientRect();
         if (r.width > 40 && r.height > 40) {
-          var exit = reelPlayerExit(location.pathname, location.search);
-          if (exit !== location.pathname + location.search) {
-            location.replace(exit);
+          if (location.pathname !== '/') {
+            location.replace('/');
             return true;
           }
           // Already home and it is still here: no reload loop, just
@@ -213,29 +231,78 @@ if (
       document.addEventListener('click', function (ev) {
         var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
         if (!a) return;
-        var w = shortsExitFor(a.getAttribute('href'), location.href);
+        var w = shortsSoloExitFor(a.getAttribute('href'), location.href,
+          shortIdOf(location.pathname) ? soloId : null);
         if (!w) return;
         ev.preventDefault();
         ev.stopPropagation();
-        location.assign(w);
+        if (w !== location.pathname) location.assign(w);
       }, true);
       ['pushState', 'replaceState'].forEach(function (name) {
         var orig = history[name];
         if (typeof orig !== 'function' || orig.__tsShorts) return;
         var hooked = function (state, title, url) {
           if (url != null) {
-            var w = shortsExitFor(url, location.href);
+            var onShort = !!shortIdOf(location.pathname);
+            var w = shortsSoloExitFor(url, location.href, onShort ? soloId : null);
             if (w) {
+              // Already on the allowed Short: drop the step to the next one.
+              if (w === location.pathname) return;
               if (name === 'pushState') location.assign(w);
               else location.replace(w);
               return;
             }
+            try {
+              var target = shortIdOf(new URL(String(url), location.href).pathname);
+              if (target && !onShort) soloId = target;
+            } catch (e) {}
           }
           return orig.apply(this, arguments);
         };
         hooked.__tsShorts = true;
         try { history[name] = hooked; } catch (e) {}
       });
+      // The swipe lock. Vertical moves inside the carousel, the wheel and
+      // the arrow / j / k keys step to the next Short; none of them do
+      // anything else there. A tap is not a move, so pause still works.
+      var onShortsPage = function () { return !!shortIdOf(location.pathname); };
+      var inCarousel = function (t) {
+        try { return !!(t && t.closest && t.closest(SHORTS_CAROUSEL_SELECTOR)); } catch (e) { return false; }
+      };
+      var touchY = null;
+      window.addEventListener('touchstart', function (ev) {
+        touchY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : null;
+      }, { capture: true, passive: true });
+      window.addEventListener('touchmove', function (ev) {
+        if (!onShortsPage() || touchY == null || !inCarousel(ev.target)) return;
+        var t = ev.touches && ev.touches[0];
+        if (!t || Math.abs(t.clientY - touchY) < 10) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }, { capture: true, passive: false });
+      window.addEventListener('wheel', function (ev) {
+        if (!onShortsPage() || !inCarousel(ev.target)) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }, { capture: true, passive: false });
+      window.addEventListener('keydown', function (ev) {
+        if (!onShortsPage()) return;
+        var k = ev.key;
+        if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'PageUp' && k !== 'PageDown' &&
+            k !== 'j' && k !== 'k') return;
+        var tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || (ev.target && ev.target.isContentEditable)) return;
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }, true);
+      try {
+        var lockCss = document.createElement('style');
+        lockCss.id = 'ts-shorts-lock';
+        lockCss.textContent = SHORTS_CAROUSEL_SELECTOR.split(',').map(function (x) {
+          return 'body.page-shorts ' + x.trim();
+        }).join(', ') + ' { touch-action: none !important; }';
+        (document.head || document.documentElement).appendChild(lockCss);
+      } catch (e) {}
     }
     var syncTsPage = function () {
       if (shortsToWatch() || reelToWatch()) return;
