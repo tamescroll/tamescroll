@@ -27,3 +27,10 @@ test('home becomes the following feed, and the following feed is left alone', ()
     assert.equal(followingExitFor(keep, BASE), null, keep);
   }
 });
+
+test('messages only sends either home to the inbox and nothing else', async () => {
+  const { messagesExitFor, MESSAGES_HOME } = await import('../src/page/instagram-nav.mjs');
+  assert.equal(messagesExitFor('/', BASE), MESSAGES_HOME);
+  assert.equal(messagesExitFor('/?variant=following', BASE), MESSAGES_HOME);
+  for (const keep of ['/direct/inbox/', '/nasa/', '/p/x1234/']) assert.equal(messagesExitFor(keep, BASE), null, keep);
+});

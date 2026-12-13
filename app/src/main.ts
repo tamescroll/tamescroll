@@ -839,6 +839,9 @@ const SURFACE_WHAT: Record<string, string> = {
   child_lock: "A button that locks the screen for a child",
   discovery: "Popular and suggested posts",
   ads: "Ads and promoted posts on this site",
+  // Instagram's two opt-in modes read as features: On turns them on.
+  messages_only: "On: Instagram opens on your messages, with no feed",
+  hide_ai: "On: hides posts Instagram labels as AI. Unlabelled AI posts still show.",
 };
 
 // Where you meet each part, so a long list reads as a few short ones.

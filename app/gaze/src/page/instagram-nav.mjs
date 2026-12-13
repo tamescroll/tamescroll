@@ -59,6 +59,17 @@ export function isForYouHome(url, base) {
   return u.searchParams.get('variant') !== 'following';
 }
 
+export const MESSAGES_HOME = '/direct/inbox/';
+
+/**
+ * MESSAGES ONLY (ZV 2026-12-13, an opt-in switch): with the home feed
+ * switched off, home -- either feed -- is the inbox.
+ */
+export function messagesExitFor(url, base) {
+  const u = parse(url, base);
+  return isInstagram(u) && u.pathname === '/' ? MESSAGES_HOME : null;
+}
+
 /** Where home must go instead while suggested posts are hidden, or null. */
 export function followingExitFor(url, base) {
   return isForYouHome(url, base) ? FOLLOWING_HOME : null;
@@ -69,11 +80,13 @@ export function followingExitFor(url, base) {
 const exits = [];
 
 function exitFor(url, base) {
-  for (const f of exits) {
+  // Messages only outranks the following feed: both rewrite home.
+  const order = exits.includes(messagesExitFor) ? [messagesExitFor, ...exits.filter((f) => f !== messagesExitFor)] : exits;
+  for (const f of order) {
     let w = f(url, base);
     // The reels feed's way out is home, and home may itself have a way out.
     if (w) {
-      for (const g of exits) {
+      for (const g of order) {
         const again = g === f ? null : g(w, base);
         if (again) w = again;
       }
@@ -147,4 +160,9 @@ export function startReels() {
 /** Home -> the following-only feed. */
 export function startFollowing() {
   add(followingExitFor);
+}
+
+/** Home (either feed) -> Messages. */
+export function startMessagesOnly() {
+  add(messagesExitFor);
 }

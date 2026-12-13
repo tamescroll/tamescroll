@@ -500,17 +500,36 @@ const LOGIN_NAGS_PLATFORMS: &[&str] = &[];
 /// listed here and not in rules/instagram.txt: a rules OTA would hand
 /// older builds a switch that does nothing.
 pub(crate) const IG_SUGGESTED_SURFACE: &str = "suggested";
+/// Opt-in modes (ZV 2026-12-13, "sure, add those switches"), named as
+/// what they DO, so On turns the mode on and a phone that never saw them
+/// (no id in its stored list) has both off with no migration: "messages
+/// only" makes home the inbox; "hide AI" hides posts carrying Instagram's
+/// AI label -- only labelled ones, and the switch's words say so.
+pub(crate) const IG_MESSAGES_ONLY: &str = "messages_only";
+pub(crate) const IG_HIDE_AI: &str = "hide_ai";
 
 fn page_surfaces(platform_id: &str) -> Vec<SurfaceInfo> {
     if platform_id == "instagram" {
         // Hidden by default, like every surface: measured on ZV's Redmi
         // 2026-12-13, the algorithmic home was 22 suggested posts and 5
         // ads in 29, the following feed none of either.
-        return vec![SurfaceInfo {
-            id: IG_SUGGESTED_SURFACE.to_string(),
-            label: "Suggested posts".to_string(),
-            default_shown: false,
-        }];
+        return vec![
+            SurfaceInfo {
+                id: IG_SUGGESTED_SURFACE.to_string(),
+                label: "Suggested posts".to_string(),
+                default_shown: false,
+            },
+            SurfaceInfo {
+                id: IG_MESSAGES_ONLY.to_string(),
+                label: "Messages only".to_string(),
+                default_shown: false,
+            },
+            SurfaceInfo {
+                id: IG_HIDE_AI.to_string(),
+                label: "Hide posts labelled as AI".to_string(),
+                default_shown: false,
+            },
+        ];
     }
     if LOGIN_NAGS_PLATFORMS.contains(&platform_id) {
         return vec![SurfaceInfo {
@@ -540,6 +559,12 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     }
     if platform_id == "instagram" && !has(IG_SUGGESTED_SURFACE) {
         out.push(("instagram-following", "instagram-following"));
+    }
+    if platform_id == "instagram" && has(IG_MESSAGES_ONLY) {
+        out.push(("instagram-messages", "instagram-messages"));
+    }
+    if platform_id == "instagram" && has(IG_HIDE_AI) {
+        out.push(("instagram-ai", "instagram-ai"));
     }
     if page_surfaces(platform_id).iter().any(|s| s.id == LOGIN_NAGS_SURFACE) && !has(LOGIN_NAGS_SURFACE) {
         let kill_id: &'static str = match platform_id {
@@ -3422,8 +3447,18 @@ mod tests {
         assert_eq!(ig(&["reels"]), vec!["instagram-following"]);
         assert_eq!(ig(&["suggested"]), vec!["instagram-reels"]);
         assert!(ig(&["reels", "suggested"]).is_empty());
-        assert!(surfaces("instagram".into()).iter().any(|s| s.id == IG_SUGGESTED_SURFACE && !s.default_shown));
-        let ig_killed = parse_kill(r#"{"disabledScripts":["instagram-reels","instagram-following"]}"#);
+        // The opt-in modes run only when switched ON (in the list).
+        assert_eq!(
+            ig(&["reels", "suggested", "messages_only", "hide_ai"]),
+            vec!["instagram-messages", "instagram-ai"]
+        );
+        let listed = surfaces("instagram".into());
+        for id in [IG_SUGGESTED_SURFACE, IG_MESSAGES_ONLY, IG_HIDE_AI] {
+            assert!(listed.iter().any(|s| s.id == id && !s.default_shown), "{id}");
+        }
+        let ig_killed = parse_kill(
+            r#"{"disabledScripts":["instagram-reels","instagram-following","instagram-messages","instagram-ai"]}"#,
+        );
         assert!(page_script_ids("instagram", "www.instagram.com", &[], &ig_killed).is_empty());
         for (id, host) in [("x", "x.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
             assert!(page_script_ids(id, host, &[], &none).is_empty(), "{id}");
