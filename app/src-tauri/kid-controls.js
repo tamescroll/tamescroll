@@ -184,6 +184,57 @@
       },
       true
     );
+
+    // THE BACKSTOP NO SELECTOR HAS TO KEEP UP WITH (2026-12-13 audit: 2
+    // of 5 videos still moved on, once through "Up next in 8" into a Mix).
+    // YouTube can decide a video ended from its own clock (its player goes
+    // to ended-mode the tick we pause it), and a post-roll ad that loads
+    // in the last second skips the pause above entirely. Whatever draws
+    // the countdown, autoplay is the router moving to ANOTHER video with
+    // no tap behind it. So: a step from one watch page to a different
+    // video, more than a few seconds after the last touch, click or key,
+    // is dropped. A tap on a video, on "Play next" or on a playlist item
+    // is a gesture and goes through.
+    var lastGesture = 0;
+    var GESTURE_MS = 4000;
+    ["pointerdown", "touchstart", "mousedown", "keydown", "click"].forEach(function (t) {
+      window.addEventListener(t, function () { lastGesture = Date.now(); }, { capture: true, passive: true });
+    });
+    function videoIdOf(url) {
+      try {
+        var u = new URL(String(url), location.href);
+        if (u.pathname.indexOf("/watch") !== 0) return null;
+        return u.searchParams.get("v");
+      } catch (e) { return null; }
+    }
+    function isAutonav(url) {
+      if (url == null) return false;
+      var here = videoIdOf(location.href);
+      var next = videoIdOf(url);
+      if (!here || !next || here === next) return false;
+      return Date.now() - lastGesture > GESTURE_MS;
+    }
+    ["pushState", "replaceState"].forEach(function (name) {
+      var orig = history[name];
+      if (typeof orig !== "function" || orig.__tsAutonav) return;
+      var hooked = function (state, title, url) {
+        if (isAutonav(url)) {
+          // The router may already be drawing the next video, so dropping
+          // the address change alone could leave it playing under the old
+          // URL. Reload the video he picked instead: he lands back on it,
+          // never on the next one.
+          try {
+            var vs = document.querySelectorAll("video");
+            for (var i = 0; i < vs.length; i++) { try { vs[i].pause(); } catch (e) {} }
+          } catch (e) {}
+          try { location.replace(location.href); } catch (e) {}
+          return;
+        }
+        return orig.apply(this, arguments);
+      };
+      hooked.__tsAutonav = true;
+      try { history[name] = hooked; } catch (e) {}
+    });
   }
 
   // ---- touch lock -----------------------------------------------------
