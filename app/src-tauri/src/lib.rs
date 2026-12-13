@@ -3771,8 +3771,9 @@ mod tests {
                 "home",
                 r#"ytd-browse[page-subtype="home"] ytd-rich-grid-renderer"#,
                 // Scoped on the page attribute since 2026-09-05: the same
-                // grid is the Subscriptions feed and the channel page.
-                r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]) ytm-browse ytm-rich-grid-renderer"#,
+                // grid is the Subscriptions feed and the channel page; and
+                // since 2026-12-13 skips "other" (/playlist pages) too.
+                r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer"#,
             ),
             (
                 "shorts",

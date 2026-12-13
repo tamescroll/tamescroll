@@ -579,7 +579,10 @@ mod preview_surface_tests {
             .collect();
         assert_eq!(
             sels,
-            vec!["m.youtube.com##ytm-browse ytm-feed-filter-chip-bar-renderer".to_string()],
+            vec![
+                "m.youtube.com##html:not([data-ts-page=\"feed\"]):not([data-ts-page=\"channel\"]):not([data-ts-page=\"other\"]) ytm-browse ytm-feed-filter-chip-bar-renderer"
+                    .to_string(),
+            ],
             "only the measured mobile selector belongs here"
         );
         // Scoped to the browse page: search has its own chip bar and this
