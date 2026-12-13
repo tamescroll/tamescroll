@@ -495,7 +495,23 @@ pub(crate) const LOGIN_NAGS_SURFACE: &str = "login_nags";
 /// Platforms where the sign-in pop-up script is confirmed on mobile web.
 const LOGIN_NAGS_PLATFORMS: &[&str] = &[];
 
+/// Instagram's home is its following-only feed while this is hidden
+/// (app/gaze/src/page/instagram-nav.mjs). Page code, not a rule, so it is
+/// listed here and not in rules/instagram.txt: a rules OTA would hand
+/// older builds a switch that does nothing.
+pub(crate) const IG_SUGGESTED_SURFACE: &str = "suggested";
+
 fn page_surfaces(platform_id: &str) -> Vec<SurfaceInfo> {
+    if platform_id == "instagram" {
+        // Hidden by default, like every surface: measured on ZV's Redmi
+        // 2026-12-13, the algorithmic home was 22 suggested posts and 5
+        // ads in 29, the following feed none of either.
+        return vec![SurfaceInfo {
+            id: IG_SUGGESTED_SURFACE.to_string(),
+            label: "Suggested posts".to_string(),
+            default_shown: false,
+        }];
+    }
     if LOGIN_NAGS_PLATFORMS.contains(&platform_id) {
         return vec![SurfaceInfo {
             id: LOGIN_NAGS_SURFACE.to_string(),
@@ -516,6 +532,14 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     }
     if platform_id == "reddit" && !has("discovery") {
         out.push(("reddit-discovery", "reddit-discovery"));
+    }
+    // Instagram's reels feed and algorithmic home (instagram-nav.mjs): the
+    // same doors YouTube's shorts redirect has, each on its own switch.
+    if platform_id == "instagram" && !has("reels") {
+        out.push(("instagram-reels", "instagram-reels"));
+    }
+    if platform_id == "instagram" && !has(IG_SUGGESTED_SURFACE) {
+        out.push(("instagram-following", "instagram-following"));
     }
     if page_surfaces(platform_id).iter().any(|s| s.id == LOGIN_NAGS_SURFACE) && !has(LOGIN_NAGS_SURFACE) {
         let kill_id: &'static str = match platform_id {
@@ -1433,6 +1457,9 @@ fn launcher_query_for_open(url: &tauri::Url) -> Option<String> {
 /// are already the platform's own pages). Query params other than the
 /// id are carried across -- `t=` for a timestamp matters to the user.
 pub(crate) fn canonical_link_url(platform: &str, u: tauri::Url) -> tauri::Url {
+    if platform == "instagram" {
+        return instagram_link_url(u);
+    }
     if platform != "youtube" {
         return u;
     }
@@ -1464,6 +1491,32 @@ pub(crate) fn canonical_link_url(platform: &str, u: tauri::Url) -> tauri::Url {
             }
         }
     }
+    out
+}
+
+/// A REEL IS A POST (ZV 2026-12-13, "reels are done for"): a shared
+/// `/reels/<id>/` opens Instagram's swipe feed at that reel; `/reel/<id>/`
+/// is the same reel alone, with no swipe. Links from outside take the
+/// second door; in-page routes are instagram-nav.mjs's. Applied whatever
+/// the Reels switch says, like YouTube's shorts link: the reel the link
+/// names is still what opens.
+fn instagram_link_url(u: tauri::Url) -> tauri::Url {
+    let host = u.host_str().unwrap_or("").to_ascii_lowercase();
+    if host != "instagram.com" && !host.ends_with(".instagram.com") {
+        return u;
+    }
+    let Some(rest) = u.path().strip_prefix("/reels/") else {
+        return u;
+    };
+    let id = rest.trim_end_matches('/');
+    let ok = id.len() >= 5
+        && id.len() <= 64
+        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if !ok {
+        return u;
+    }
+    let mut out = u.clone();
+    out.set_path(&format!("/reel/{id}/"));
     out
 }
 
@@ -3076,6 +3129,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_instagram_reels_link_opens_the_reel_alone() {
+        let u = |s: &str| tauri::Url::parse(s).unwrap();
+        assert_eq!(
+            canonical_link_url("instagram", u("https://www.instagram.com/reels/DAbc12_-x/?igsh=1")).as_str(),
+            "https://www.instagram.com/reel/DAbc12_-x/?igsh=1"
+        );
+        for keep in [
+            "https://www.instagram.com/reel/DAbc12_-x/",
+            "https://www.instagram.com/reels/",
+            "https://www.instagram.com/p/DAbc12_-x/",
+            "https://www.instagram.com/nasa/reels/",
+        ] {
+            assert_eq!(canonical_link_url("instagram", u(keep)).as_str(), keep);
+        }
+    }
+
     /// The gap the owner hit 2026-08-25: the engine held EasyList,
     /// EasyPrivacy and the uBO lists all along and was never asked about
     /// a single network request. These four URLs were MEASURED reaching
@@ -3341,9 +3411,24 @@ mod tests {
         let killed = parse_kill(r#"{"disabledScripts":["reddit-discovery"]}"#);
         assert!(page_script_ids("reddit", "www.reddit.com", &[], &killed).is_empty());
         // Nothing unconfirmed on mobile web runs or is offered: sign-in
-        // pop-ups, Instagram suggested posts, LinkedIn's feed.
-        for (id, host) in [("x", "x.com"), ("instagram", "www.instagram.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
+        // pop-ups, LinkedIn's feed.
+        // Instagram's reels and following doors (instagram-nav.mjs) run by
+        // default and each stops when its own switch brings the part back.
+        let ig = |shown: &[&str]| {
+            let shown: Vec<String> = shown.iter().map(|s| s.to_string()).collect();
+            page_script_ids("instagram", "www.instagram.com", &shown, &none)
+        };
+        assert_eq!(ig(&[]), vec!["instagram-reels", "instagram-following"]);
+        assert_eq!(ig(&["reels"]), vec!["instagram-following"]);
+        assert_eq!(ig(&["suggested"]), vec!["instagram-reels"]);
+        assert!(ig(&["reels", "suggested"]).is_empty());
+        assert!(surfaces("instagram".into()).iter().any(|s| s.id == IG_SUGGESTED_SURFACE && !s.default_shown));
+        let ig_killed = parse_kill(r#"{"disabledScripts":["instagram-reels","instagram-following"]}"#);
+        assert!(page_script_ids("instagram", "www.instagram.com", &[], &ig_killed).is_empty());
+        for (id, host) in [("x", "x.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
             assert!(page_script_ids(id, host, &[], &none).is_empty(), "{id}");
+        }
+        for id in ["x", "instagram", "facebook", "linkedin", "youtube"] {
             assert!(!surfaces(id.into()).iter().any(|s| s.id == LOGIN_NAGS_SURFACE), "{id}");
         }
     }
