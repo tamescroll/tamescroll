@@ -55,15 +55,69 @@
   }
 
   // ---- swiping between videos ---------------------------------------
+  // A SHORT PLAYS ALONE (2026-12-13). YouTube now forces every Short into
+  // its Shorts player (a server redirect sends /watch?v=<shortId> back to
+  // /shorts/<id>), so the app lets the Short load there and this lock
+  // keeps the swipe, wheel and arrow keys from stepping to the next one.
+  // Today's player: body.page-shorts > ... > shorts-carousel >
+  // #carousel-scrollable-wrapper > #carousel-items (moved by transform).
+  // With "Swiping between videos" shown, the flag below tells the gaze
+  // bundle's router guard to let the feed advance too.
+  var SHORTS_CAROUSEL =
+    "shorts-carousel, #carousel-scrollable-wrapper, #carousel-items, #shorts-moveable-container";
+  function onShortsPage() {
+    return /^\/shorts\/[A-Za-z0-9_-]{6,}\/?$/.test(location.pathname || "");
+  }
+  function inShortsCarousel(t) {
+    try {
+      return onShortsPage() && !!(t && t.closest && t.closest(SHORTS_CAROUSEL));
+    } catch (e) {
+      return false;
+    }
+  }
+  if (!KID.swipeOff) {
+    try { window.__TS_SHORTS_FEED_OK = 1; } catch (e) {}
+  }
   if (KID.swipeOff) {
     var start = null;
+    window.addEventListener(
+      "wheel",
+      function (e) {
+        if (!inShortsCarousel(e.target)) return;
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      { capture: true, passive: false }
+    );
+    window.addEventListener(
+      "keydown",
+      function (e) {
+        if (!onShortsPage()) return;
+        var k = e.key;
+        if (k !== "ArrowUp" && k !== "ArrowDown" && k !== "PageUp" && k !== "PageDown" && k !== "j" && k !== "k") return;
+        var tg = e.target;
+        if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      true
+    );
+    try {
+      var lockCss = document.createElement("style");
+      lockCss.id = "ts-shorts-lock";
+      lockCss.textContent = SHORTS_CAROUSEL.split(",").map(function (x) {
+        return "body.page-shorts " + x.trim();
+      }).join(", ") + " { touch-action: none !important; }";
+      (document.head || document.documentElement).appendChild(lockCss);
+    } catch (e) {}
     // On window, in the capture phase: the first listener anything can
     // have, and registered before YouTube's own scripts run.
     window.addEventListener(
       "touchstart",
       function (e) {
         var t = e.touches && e.touches[0];
-        start = t && fullscreen() && inPlayer(e.target) ? { x: t.clientX, y: t.clientY, moved: false } : null;
+        start = t && ((fullscreen() && inPlayer(e.target)) || inShortsCarousel(e.target))
+          ? { x: t.clientX, y: t.clientY, moved: false } : null;
       },
       { capture: true, passive: true }
     );

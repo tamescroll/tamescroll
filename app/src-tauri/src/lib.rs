@@ -1437,16 +1437,16 @@ pub(crate) fn canonical_link_url(platform: &str, u: tauri::Url) -> tauri::Url {
         return u;
     }
     let host = u.host_str().unwrap_or("").to_ascii_lowercase();
-    // A SHORT IS A VIDEO (owner 2026-09-05): /shorts/<id> on any youtube
-    // host lands on the watch page, never the swipe feed. In-page routes
-    // are handled by the gaze bundle (shorts-redirect.mjs); this is the
-    // door for links that arrive from outside.
+    // A Short link is NOT rewritten to /watch any more (2026-12-13):
+    // YouTube now answers /watch?v=<shortId> with a server redirect back
+    // to /shorts/<id> for visitors in its rollout, so the rewrite became
+    // an extra hop or a loop. The Short opens at its own address and the
+    // gaze bundle and kid-controls.js keep it to that one Short.
     let path = u.path();
-    let is_short = host.ends_with("youtube.com") && path.starts_with("/shorts/");
-    if host != "youtu.be" && !is_short {
+    if host != "youtu.be" {
         return u;
     }
-    let id = if is_short { path.trim_start_matches("/shorts/") } else { path.trim_start_matches('/') };
+    let id = path.trim_start_matches('/');
     let id = id.split('/').next().unwrap_or("");
     let ok = !id.is_empty()
         && id.len() <= 32
@@ -3052,14 +3052,15 @@ mod tests {
             canonical_link_url("youtube", u("https://youtu.be/")).as_str(),
             "https://youtu.be/"
         );
-        // A short is a video: the watch page, not the swipe feed.
+        // A Short keeps its own address: /watch?v=<shortId> is redirected
+        // back to /shorts/ by YouTube now, so rewriting it only adds a hop.
         assert_eq!(
             canonical_link_url("youtube", u("https://www.youtube.com/shorts/jNQXAC9IVRw")).as_str(),
-            "https://m.youtube.com/watch?v=jNQXAC9IVRw"
+            "https://www.youtube.com/shorts/jNQXAC9IVRw"
         );
         assert_eq!(
             canonical_link_url("youtube", u("https://m.youtube.com/shorts/abc_-9?feature=share")).as_str(),
-            "https://m.youtube.com/watch?v=abc_-9&feature=share"
+            "https://m.youtube.com/shorts/abc_-9?feature=share"
         );
         assert_eq!(
             canonical_link_url("youtube", u("https://www.youtube.com/shorts/")).as_str(),

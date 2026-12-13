@@ -108,7 +108,7 @@ import {
 import * as videoRegion from './video-region.mjs';
 import { createTextMatcher } from './text-signals.mjs';
 import { buildReport, reportViolations, platformOf, pageKind, imgDiagRead } from './diag-report.mjs';
-import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR, SHORTS_CAROUSEL_SELECTOR } from './shorts-redirect.mjs';
+import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR } from './shorts-redirect.mjs';
 import { planForMode, rotateBudget } from './pipeline-plan.mjs';
 import { createWorkerClient } from './worker-client.mjs';
 import { createNativeImageEngine } from './native-images.mjs';
@@ -190,14 +190,17 @@ if (
     //   - the click hook, the history hook and the tick send any step to
     //     ANOTHER Short back to soloId;
     //   - the swipe, wheel and arrow keys that move the carousel are
-    //     swallowed before YouTube sees them (measured: 2 swipes x 2 ids
-    //     stayed put; tap to pause still works; the Short loops).
+    //     swallowed in kid-controls.js, under "Swiping between videos";
+    //     when that is shown it sets __TS_SHORTS_FEED_OK and the guard
+    //     here stands down, so the feed works as YouTube made it.
     var soloId = tsPagePlatform === 'youtube' ? shortIdOf(location.pathname) : null;
     var shortsToWatch = function () {
       if (tsPagePlatform !== 'youtube') return false;
       var here = shortIdOf(location.pathname);
-      var w = shortsSoloExitFor(location.pathname + location.search, location.href, soloId);
+      var w = shortsSoloExitFor(location.pathname + location.search, location.href,
+        window.__TS_SHORTS_FEED_OK ? null : soloId);
       if (!w) {
+        if (here && window.__TS_SHORTS_FEED_OK) soloId = here;
         if (here && !soloId) soloId = here;
         if (!here) soloId = null;
         return false;
@@ -232,7 +235,7 @@ if (
         var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
         if (!a) return;
         var w = shortsSoloExitFor(a.getAttribute('href'), location.href,
-          shortIdOf(location.pathname) ? soloId : null);
+          shortIdOf(location.pathname) && !window.__TS_SHORTS_FEED_OK ? soloId : null);
         if (!w) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -244,7 +247,8 @@ if (
         var hooked = function (state, title, url) {
           if (url != null) {
             var onShort = !!shortIdOf(location.pathname);
-            var w = shortsSoloExitFor(url, location.href, onShort ? soloId : null);
+            var w = shortsSoloExitFor(url, location.href,
+              onShort && !window.__TS_SHORTS_FEED_OK ? soloId : null);
             if (w) {
               // Already on the allowed Short: drop the step to the next one.
               if (w === location.pathname) return;
@@ -262,47 +266,6 @@ if (
         hooked.__tsShorts = true;
         try { history[name] = hooked; } catch (e) {}
       });
-      // The swipe lock. Vertical moves inside the carousel, the wheel and
-      // the arrow / j / k keys step to the next Short; none of them do
-      // anything else there. A tap is not a move, so pause still works.
-      var onShortsPage = function () { return !!shortIdOf(location.pathname); };
-      var inCarousel = function (t) {
-        try { return !!(t && t.closest && t.closest(SHORTS_CAROUSEL_SELECTOR)); } catch (e) { return false; }
-      };
-      var touchY = null;
-      window.addEventListener('touchstart', function (ev) {
-        touchY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : null;
-      }, { capture: true, passive: true });
-      window.addEventListener('touchmove', function (ev) {
-        if (!onShortsPage() || touchY == null || !inCarousel(ev.target)) return;
-        var t = ev.touches && ev.touches[0];
-        if (!t || Math.abs(t.clientY - touchY) < 10) return;
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-      }, { capture: true, passive: false });
-      window.addEventListener('wheel', function (ev) {
-        if (!onShortsPage() || !inCarousel(ev.target)) return;
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-      }, { capture: true, passive: false });
-      window.addEventListener('keydown', function (ev) {
-        if (!onShortsPage()) return;
-        var k = ev.key;
-        if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'PageUp' && k !== 'PageDown' &&
-            k !== 'j' && k !== 'k') return;
-        var tag = ev.target && ev.target.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || (ev.target && ev.target.isContentEditable)) return;
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-      }, true);
-      try {
-        var lockCss = document.createElement('style');
-        lockCss.id = 'ts-shorts-lock';
-        lockCss.textContent = SHORTS_CAROUSEL_SELECTOR.split(',').map(function (x) {
-          return 'body.page-shorts ' + x.trim();
-        }).join(', ') + ' { touch-action: none !important; }';
-        (document.head || document.documentElement).appendChild(lockCss);
-      } catch (e) {}
     }
     // The "Get the best experience" popup is a MODAL <dialog> (its one
     // action is an intent:// link into the YouTube app). The rule in
