@@ -127,6 +127,7 @@ jobs:
         working-directory: .
         run: |
           brew tap facebook/fb
+          brew trust facebook/fb || true
           brew install idb-companion
           python3 -m pip install --break-system-packages fb-idb || python3 -m pip install fb-idb
           which idb idb_companion
