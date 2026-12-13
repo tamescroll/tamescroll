@@ -247,6 +247,9 @@ def apply(free):
     locs = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]
     loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
     text = {k: L[k] for k in ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl")}
+    # Updates need "What's New"; the first version refuses the field.
+    if L.get("whatsNew") and v["attributes"]["versionString"] != "0.1.151":
+        text["whatsNew"] = L["whatsNew"]
     if loc:
         patch("appStoreVersionLocalizations", loc["id"], text)
     else:
