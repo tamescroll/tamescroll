@@ -142,6 +142,7 @@ async function bundle(outdir, { store }) {
       popup: join(here, 'src/popup-main.js'),
       'youtube-shorts': join(here, 'src/main-shorts.js'),
       'reddit-discovery': join(here, 'src/reddit-discovery.js'),
+      'youtube-shorts-chip': join(here, 'src/youtube-shorts-chip.js'),
       'login-nags': join(here, 'src/login-nags.js'),
       'instagram-suggested': join(here, 'src/instagram-suggested.js'),
       'old-reddit': join(here, 'src/old-reddit.js'),
