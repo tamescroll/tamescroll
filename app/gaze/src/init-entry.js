@@ -304,7 +304,21 @@ if (
         (document.head || document.documentElement).appendChild(lockCss);
       } catch (e) {}
     }
+    // The "Get the best experience" popup is a MODAL <dialog> (its one
+    // action is an intent:// link into the YouTube app). The rule in
+    // youtube.txt hides it; a hidden modal can still keep the page inert,
+    // so close it as well.
+    var closeAppNag = function () {
+      if (tsPagePlatform !== 'youtube') return;
+      try {
+        var ds = document.querySelectorAll('dialog[open]');
+        for (var i = 0; i < ds.length; i++) {
+          if (ds[i].querySelector('a[href^="intent:"]') && typeof ds[i].close === 'function') ds[i].close();
+        }
+      } catch (e) {}
+    };
     var syncTsPage = function () {
+      closeAppNag();
       if (shortsToWatch() || reelToWatch()) return;
       var k = pageKind(tsPagePlatform, location.pathname);
       if (k === tsPageLast) return;

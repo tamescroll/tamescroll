@@ -594,6 +594,25 @@ m.youtube.com##img.mobile-topbar-logo
 !   and the header pill labeled "Open App" is gone
 m.youtube.com##a[href^="intent://"]
 
+! THE "Get the best experience" POPUP (2026-12-13 audit, emulator): a
+! native modal <dialog> 6.5s into a watch page, video paused under it,
+! whose one action is "Watch in YouTube app" = <a href="intent://...">.
+! The rule above hides that link but not the dialog around it. Matched
+! by the intent link, NOT by yt-enforcement-message-view-model, which
+! YouTube also uses for its other notices. It is a showModal() dialog,
+! which can keep the page inert while hidden, so init-entry.js also
+! close()s it.
+! test: on m.youtube.com /watch, wait 10s -> no "Get the best experience"
+m.youtube.com##dialog:has(a[href^="intent:"])
+m.youtube.com##dialog:has(a[href^="intent:"])::backdrop
+
+! "Try YouTube Kids" under the video: a metadata carousel whose pages
+! advertise the Kids app. The tag alone is also YouTube's music and
+! places carousel, so it is matched by its label.
+! [live 2026-12-13, emulator] 1 counted, 361x76, on /watch?v=_OBlgSz8sSM
+! test: on a kids-adjacent /watch page -> no "Try YouTube Kids" card
+m.youtube.com##yt-video-metadata-carousel-view-model[aria-label="Try YouTube Kids"]
+
 ! iPhone gets the same pill as a vnd.youtube:// link (no intent:// on
 ! iOS), with the same generic button classes. Inside our app any such
 ! link is an open-in-app nag.
