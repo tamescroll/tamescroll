@@ -141,44 +141,48 @@ def reinstall():
 GET_STARTED = (220, 788)
 SKIP = (220, 841)
 
-# --- Take 1: the tour, then each step of setup --------------------------
+CONTINUE = (220, 788)
+SLEEP_CHIP = (108, 600)
+SLIDER_KNOB = (80, 648)
+SLIDER_6H = (220, 648)
+SEARCH_BOX = (200, 252)
+
+# --- Take 1: the tour, then setup with the slider pulled to 6 hours ------
 reinstall()
-rec = Recording("take1-tour")
+rec = Recording("take1-setup")
 relaunch()
-time.sleep(14)  # the tour's own demo plays: a feed folding away
+time.sleep(14)
 snap("tour")
 tap(*GET_STARTED, wait=3, why="get started")
-for i in range(7):
-    snap(f"setup-{i}")
-    tap(*GET_STARTED, wait=3, why="primary button")
+snap("hours-2")
+idb("ui", "swipe", str(SLIDER_KNOB[0]), str(SLIDER_KNOB[1]), str(SLIDER_6H[0]), str(SLIDER_6H[1]),
+    "--duration", "2.5", "--delta", "4")
+time.sleep(3)
+snap("hours-6")
+tap(*CONTINUE, wait=3, why="continue")
+snap("give-time")
+tap(*SLEEP_CHIP, wait=1.5, why="sleep chip")
+snap("sleep-picked")
+tap(*CONTINUE, wait=3, why="continue")
+for i in range(5):
+    snap(f"setup-next-{i}")
+    tap(*CONTINUE, wait=3, why="continue")
 snap("after-setup")
-time.sleep(2)
+time.sleep(3)
 rec.stop()
 
-# --- Take 2: skip setup, the launcher, then poke around -----------------
-reinstall()
-rec = Recording("take2-launcher")
+# --- Take 2: the launcher, search a site ---------------------------------
+rec = Recording("take2-search")
 relaunch()
 time.sleep(8)
-tap(*SKIP, wait=5, why="skip")
 snap("launcher")
-swipe(220, 700, 220, 350, wait=2)
-snap("launcher-scrolled")
-swipe(220, 350, 220, 750, wait=2)
-for y in (300, 420, 540, 660):
-    tap(110, y, wait=6, why="tile guess")
-    snap(f"after-tap-{y}")
-    relaunch()
-    time.sleep(6)
-rec.stop()
-
-# --- Take 3: short videos, opened straight, swipe up --------------------
-rec = Recording("take3-shorts")
-relaunch("--ts-open=youtube", "--ts-page=https://m.youtube.com/shorts")
-time.sleep(25)
-snap("shorts")
-for _ in range(2):
-    swipe(215, 760, 215, 200, wait=2)
-snap("shorts-after-swipes")
+tap(*SEARCH_BOX, wait=1.5, why="search box")
+idb("ui", "text", "wikipedia.org")
+time.sleep(1)
+idb("ui", "key", "40")  # return
+time.sleep(10)
+snap("site")
+swipe(220, 760, 220, 300, wait=2)
+snap("site-scrolled")
 rec.stop()
 log("done")
