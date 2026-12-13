@@ -8,6 +8,7 @@
     appstore.py apply --free      ...and set the price to free
     appstore.py submit            send the version for App Store review
     appstore.py cancel            pull the version back out of review
+    appstore.py release           release a version approved for manual release
 
 ONLY TOUCHES TAME SCROLL. The API key reaches every app on the team,
 Hijri First included (CLAUDE.md, "THE APPLE KEY"). Every app id this
@@ -342,10 +343,24 @@ def cancel():
         print(f"pulled from review: {out['data']['attributes']}")
 
 
+def release():
+    """Puts an approved version that waits for a manual release on sale."""
+    vs = call("GET", app_path(APP, "/appStoreVersions?" + q({"filter[platform]": "IOS", "filter[appStoreState]": "PENDING_DEVELOPER_RELEASE", "limit": 5})))["data"]
+    if not vs:
+        sys.exit("no approved version is waiting for release")
+    for v in vs:
+        call("POST", "/v1/appStoreVersionReleaseRequests", {"data": {"type": "appStoreVersionReleaseRequests",
+             "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": v["id"]}}}}})
+        print(f"released {v['attributes']['versionString']}")
+
+
 if mode == "status":
     status()
 elif mode == "apply":
     apply("--free" in sys.argv)
+    status()
+elif mode == "release":
+    release()
     status()
 elif mode == "cancel":
     cancel()
