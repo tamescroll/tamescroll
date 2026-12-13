@@ -1662,6 +1662,9 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .rows .rows-group + .row { border-top: 0; }
 .rows .row .row-sub { color: var(--faint); }
 .home-icon-row .btn-ghost.small { flex: none; }
+/* Two switches side by side (a site's Links row, 1152); stacked when narrow. */
+.home-icon-row .row-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.home-icon-row .row-btns [hidden] { display: none; }
 
 /* Words, inside Blur. */
 .words-mine { border-top: 1px solid var(--hairline); padding: var(--s3) var(--s4) var(--s4); display: grid; gap: var(--s3); }

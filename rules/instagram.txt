@@ -44,6 +44,12 @@
 !   Profile controls must remain
 instagram.com##a[href^="/reels"]
 
+! A profile's Reels tab (/<user>/reels/). Its tiles open one reel at a
+! time (/<user>/reel/<id>/, no swipe), but the tab is a reels shelf.
+! [live] ZV's Redmi 2026-12-13: profile tabs Posts / Reels / Reposts /
+!   Tagged, the Reels tab a[href="/<user>/reels/"]
+instagram.com##a[href$="/reels/"]:not([href^="/reels"])
+
 ! Reels items surfacing inside other feeds (anchored on link).
 ! [unverified]
 ! test: scroll the home feed until a Reel unit appears ->
@@ -81,7 +87,7 @@ instagram.com##a[href^="/popular/"]
 
 
 ! ============================================================
-! NAGS
+! EXPLORE, SIGNED IN (still the explore surface)
 ! ============================================================
 
 ! Signed in, /explore/ is a grid of suggested posts and reels under a
@@ -90,10 +96,15 @@ instagram.com##a[href^="/popular/"]
 ! content script and the app's init-entry for /explore and /search).
 ! [live] signed in 2026-11-23: main > section > ... > row div (4 tiles)
 !   > div > div > a[href^="/p/" | "/reel/"], all visible
-instagram.com##html[data-ts-page="search"] main[role="main"] div:has(> div > div > a[href^="/p/"])
-instagram.com##html[data-ts-page="search"] main[role="main"] div:has(> div > div > a[href^="/reel/"])
-instagram.com##html[data-ts-page="search"] main[role="main"] a[href^="/p/"]
-instagram.com##html[data-ts-page="search"] main[role="main"] a[href^="/reel/"]
+instagram.com##html[data-ts-page="search"] main[role="main"] div:has(> div > div > a[href*="/p/"])
+instagram.com##html[data-ts-page="search"] main[role="main"] div:has(> div > div > a[href*="/reel/"])
+instagram.com##html[data-ts-page="search"] main[role="main"] a[href*="/p/"]
+instagram.com##html[data-ts-page="search"] main[role="main"] a[href*="/reel/"]
+! Same grid on keyword results (/explore/search/keyword/?q=) and hashtag
+! pages (they redirect there), and the tiles may name their author
+! (/<user>/p/<id>/), hence *= rather than ^=.
+! [live] ZV's Redmi 2026-12-13: /explore/, keyword ?q=nasa and #nature
+!   all endless grids; data-ts-page="search" on all three
 
 ! Home's right rail: the "Suggested for you" header with its See all
 ! link (the suggested accounts under it were already hidden).
@@ -107,10 +118,32 @@ instagram.com##main[role="main"] div[role="presentation"]:has([aria-label="Dismi
 instagram.com##main[role="main"]:has(div[role="presentation"] [aria-label="Dismiss"]) h1
 
 
-!surface: nags App-install nags
+!surface: mobile_nags App-install nags
 
 ! "Use the app" / app-install banners on mobile web.
 ! [unverified] — anchor on the App Store / Play Store outlinks
 ! test: load on a phone-sized viewport logged in ->
 !   app-install banner absent
 instagram.com##div:has(> a[href*="app.appsflyer.com"])
+
+! The "Use the app" bar pinned over the bottom nav on every page: a fixed
+! div holding a Close button (svg aria-label "Close") and a plain button
+! with no href or label. CSS cannot read the button's words, so the hook
+! is the bar's own class plus that Close icon.
+! [live] ZV's Redmi 2026-12-13, signed in: div._acc8._abpk fixed at the
+!   bottom, 407x35, > ... > button "Use the app" + svg[aria-label=Close]
+instagram.com##div._acc8:has(svg[aria-label="Close"])
+
+
+! ============================================================
+! ADS
+! ============================================================
+
+!surface: ads Ads
+
+! Sponsored posts in the feed. Labelled "Ad" (not "Sponsored") on the
+! phone, with a Learn more / I'm interested button; the account link of
+! every one carries ?enable_persistent_cta=, which no organic post does.
+! [live] ZV's Redmi 2026-12-13: 5 ads in 29 posts on /, every one with
+!   a[href*="enable_persistent_cta="]
+instagram.com##article:has(a[href*="enable_persistent_cta="])
