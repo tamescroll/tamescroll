@@ -72,8 +72,8 @@ youtube.com##ytd-browse[page-subtype="home"] ytd-feed-filter-chip-bar-renderer
 ! Scoped on the page attribute the gaze bundle writes (init-entry,
 ! 2026-09-05): the same grid IS the Subscriptions feed and the channel
 ! page, and this rule blanked both. Fails closed until the attribute lands.
-m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]) ytm-browse ytm-rich-grid-renderer
-m.youtube.com##ytm-single-column-browse-results-renderer ytm-rich-section-renderer
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-single-column-browse-results-renderer ytm-rich-section-renderer
 
 ! THE HOME FEED IS NOT ONLY A GRID. Owner 2026-08-30, on his phone with
 ! Home feed hidden: "breaking news still shows on the homepage". A news
@@ -99,10 +99,16 @@ m.youtube.com##ytm-single-column-browse-results-renderer ytm-rich-section-render
 ! cover it by CLASS rather than by a name nobody here has read.
 ! test: on m.youtube.com home in the Android app ->
 !   the feed body is empty; search results and subscriptions still render
-m.youtube.com##ytm-browse ytm-item-section-renderer
-m.youtube.com##ytm-browse ytm-shelf-renderer
-m.youtube.com##ytm-browse ytm-rich-shelf-renderer
-m.youtube.com##ytm-browse ytm-section-list-renderer
+! CHANNEL AND PLAYLIST PAGES ARE ytm-browse TOO (2026-12-13 audit,
+! emulator, signed out): with Home feed hidden, a channel's Home and
+! Playlists tabs and a /playlist page rendered blank, because every rule
+! below was scoped to ytm-browse alone. They now skip the pages the gaze
+! bundle marks feed, channel or other (/playlist, /hashtag ...), the same
+! fail-closed scope as the grid rule above.
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-item-section-renderer
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-shelf-renderer
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-shelf-renderer
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-section-list-renderer
 
 
 ! ============================================================
@@ -179,7 +185,7 @@ youtube.com##ytd-browse[page-subtype="subscriptions"] ytd-shelf-renderer:has(ytd
 !   0 watch links, 4 shorts links each)
 ! test: on m.youtube.com home in the Android app, Home feed = Shown ->
 !   the video grid still renders; the Breaking news shelf does not
-m.youtube.com##ytm-browse ytm-rich-section-renderer:not(:has(a[href^="/shorts/"]))
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-section-renderer:not(:has(a[href^="/shorts/"]))
 
 ! Desktop, same surface and the same :has() guard, so a wrong name here
 ! costs nothing.
@@ -219,7 +225,7 @@ youtube.com##ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-r
 ! test: on m.youtube.com home in the Android app with Topic chips
 !   Hidden -> the chip row is gone and ytm-rich-grid-renderer still
 !   renders every video item
-m.youtube.com##ytm-browse ytm-feed-filter-chip-bar-renderer
+m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-feed-filter-chip-bar-renderer
 
 ! ============================================================
 ! SHORTS — every entry point
