@@ -126,6 +126,14 @@ instagram.com##main[role="main"]:has(div[role="presentation"] [aria-label="Dismi
 !   app-install banner absent
 instagram.com##div:has(> a[href*="app.appsflyer.com"])
 
+! The "Use the app" bar pinned over the bottom nav on every page: a fixed
+! div holding a Close button (svg aria-label "Close") and a plain button
+! with no href or label. CSS cannot read the button's words, so the hook
+! is the bar's own class plus that Close icon.
+! [live] ZV's Redmi 2026-12-13, signed in: div._acc8._abpk fixed at the
+!   bottom, 407x35, > ... > button "Use the app" + svg[aria-label=Close]
+instagram.com##div._acc8:has(svg[aria-label="Close"])
+
 
 ! ============================================================
 ! ADS
