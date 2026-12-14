@@ -2901,7 +2901,15 @@ function refreshAll() {
   renderGreeting();
   renderManage(allPlatforms);
   renderLinksCard();
-  bringBackReady = renderBringBack(allPlatforms.filter((p) => p.ready && chosen.includes(p.id)));
+  // Every ready site, the ones in use first (2026-12-13 audit: after
+  // Skip on a fresh install, Settings listed no YouTube until it had been
+  // opened once, yet a YouTube link from WhatsApp already opens here and
+  // wears its switches).
+  const ready = allPlatforms.filter((p) => p.ready);
+  bringBackReady = renderBringBack([
+    ...ready.filter((p) => chosen.includes(p.id)),
+    ...ready.filter((p) => !chosen.includes(p.id)),
+  ]);
 }
 
 // THE TOP BAR INSIDE A SITE (his 2026-10-27, #33). MainActivity draws it
