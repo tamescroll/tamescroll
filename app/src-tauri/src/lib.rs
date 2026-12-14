@@ -495,8 +495,8 @@ pub(crate) const LOGIN_NAGS_SURFACE: &str = "login_nags";
 /// Platforms where the sign-in pop-up script is confirmed on mobile web.
 const LOGIN_NAGS_PLATFORMS: &[&str] = &[];
 
-/// Instagram's home is its following-only feed while this is hidden
-/// (app/gaze/src/page/instagram-nav.mjs). Page code, not a rule, so it is
+/// Posts from accounts he doesn't follow are hidden in the feed while this
+/// is hidden (app/gaze/src/page/instagram-suggested.mjs). Page code, not a rule, so it is
 /// listed here and not in rules/instagram.txt: a rules OTA would hand
 /// older builds a switch that does nothing.
 pub(crate) const IG_SUGGESTED_SURFACE: &str = "suggested";
@@ -512,7 +512,7 @@ fn page_surfaces(platform_id: &str) -> Vec<SurfaceInfo> {
     if platform_id == "instagram" {
         // Hidden by default, like every surface: measured on ZV's Redmi
         // 2026-12-13, the algorithmic home was 22 suggested posts and 5
-        // ads in 29, the following feed none of either.
+        // ads in 29, each suggested post with a Follow button.
         return vec![
             SurfaceInfo {
                 id: IG_SUGGESTED_SURFACE.to_string(),
@@ -557,8 +557,15 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     if platform_id == "instagram" && !has("reels") {
         out.push(("instagram-reels", "instagram-reels"));
     }
+    // Suggested posts are hidden IN PLACE, on whatever feed he is on
+    // (instagram-suggested.mjs: a post whose header offers Follow is from
+    // someone he doesn't follow). 1152 instead sent home to the
+    // following-only feed, and ZV found Instagram "locked on the
+    // following screen" (2026-12-14): every Home tap reloaded the page and
+    // the For you / Following switch could not be used. rules/kill.json
+    // stops instagram-following on 1152 over the air.
     if platform_id == "instagram" && !has(IG_SUGGESTED_SURFACE) {
-        out.push(("instagram-following", "instagram-following"));
+        out.push(("instagram-suggested", "instagram-suggested"));
     }
     if platform_id == "instagram" && has(IG_MESSAGES_ONLY) {
         out.push(("instagram-messages", "instagram-messages"));
@@ -3502,8 +3509,8 @@ mod tests {
             let shown: Vec<String> = shown.iter().map(|s| s.to_string()).collect();
             page_script_ids("instagram", "www.instagram.com", &shown, &none)
         };
-        assert_eq!(ig(&[]), vec!["instagram-reels", "instagram-following"]);
-        assert_eq!(ig(&["reels"]), vec!["instagram-following"]);
+        assert_eq!(ig(&[]), vec!["instagram-reels", "instagram-suggested"]);
+        assert_eq!(ig(&["reels"]), vec!["instagram-suggested"]);
         assert_eq!(ig(&["suggested"]), vec!["instagram-reels"]);
         assert!(ig(&["reels", "suggested"]).is_empty());
         // The opt-in modes run only when switched ON (in the list).
@@ -3516,7 +3523,7 @@ mod tests {
             assert!(listed.iter().any(|s| s.id == id && !s.default_shown), "{id}");
         }
         let ig_killed = parse_kill(
-            r#"{"disabledScripts":["instagram-reels","instagram-following","instagram-messages","instagram-ai"]}"#,
+            r#"{"disabledScripts":["instagram-reels","instagram-suggested","instagram-messages","instagram-ai"]}"#,
         );
         assert!(page_script_ids("instagram", "www.instagram.com", &[], &ig_killed).is_empty());
         for (id, host) in [("x", "x.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
