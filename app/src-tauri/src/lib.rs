@@ -3483,7 +3483,7 @@ mod tests {
         // selectors as data, shown ones included; the CSS is what counts.
         let js_shown = js_shown.split("globalThis.__TS_PAGE_CFG__").next().unwrap();
         assert!(
-            !js_shown.contains("ytd-feed-filter-chip-bar-renderer"),
+            !js_shown.contains("ytm-feed-filter-chip-bar-renderer"),
             "shown surface must not be hidden by the page-load payload"
         );
         set_shown_state(Vec::new());
@@ -3723,7 +3723,7 @@ mod tests {
         );
 
         assert!(
-            default_css.contains("ytd-feed-filter-chip-bar-renderer"),
+            default_css.contains("ytm-feed-filter-chip-bar-renderer"),
             "chips selectors should be present by default"
         );
 
@@ -3736,7 +3736,7 @@ mod tests {
             &["home_chips".to_string()],
         );
         assert!(
-            !chips_shown.contains("ytd-feed-filter-chip-bar-renderer"),
+            !chips_shown.contains("ytm-feed-filter-chip-bar-renderer"),
             "chips selectors must be absent once chips are shown"
         );
         assert!(
