@@ -3482,8 +3482,19 @@ mod tests {
         assert_eq!(k.disabled, vec!["x-login-nags".to_string()]);
         assert_eq!(parse_kill("not json"), KillSwitch::default());
         assert_eq!(parse_kill("[1,2]"), KillSwitch::default());
-        // The shipped file switches nothing off.
-        assert_eq!(parse_kill(rules::embedded("kill.json").unwrap()), KillSwitch::default());
+        // The shipped file switches off only 1152's retired
+        // instagram-following (it locked home to the Following feed), which
+        // no current build emits, so on this build it changes nothing.
+        let shipped = parse_kill(rules::embedded("kill.json").unwrap());
+        assert!(shipped.ads_off.is_empty());
+        assert_eq!(shipped.disabled, vec!["instagram-following".to_string()]);
+        for id in ["youtube", "reddit", "x", "tiktok", "instagram", "facebook", "twitch", "linkedin", "pinterest"] {
+            assert_eq!(
+                page_script_ids(id, "www.example.com", &[], &shipped),
+                page_script_ids(id, "www.example.com", &[], &KillSwitch::default()),
+                "{id}"
+            );
+        }
         // adsBlockingOff makes that platform's Ads read as Shown, only there.
         assert!(ads_shown(&with_kill("reddit", vec![], &k)));
         assert!(!ads_shown(&with_kill("x", vec![], &k)));
