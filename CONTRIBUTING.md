@@ -1,7 +1,7 @@
 # Contributing to tamescroll
 
 This project exists so that people can use the platforms they cannot
-leave without being manipulated by them. It is free, it is open, and it
+leave without being manipulated by them. It is open source, and it
 is meant to outlive any one maintainer. Contributions are welcome.
 
 ## Licensing of contributions

@@ -17,7 +17,7 @@ Big tiles, no accounts, no setup beyond typing a site's name. Links shared in yo
 PRIVATE BY DESIGN
 • No account, no analytics, no advertising ID
 • Your settings stay on your phone
-• Free and open source under the Mozilla Public License 2.0
+• Open source under the Mozilla Public License 2.0
 
 tamescroll is an independent project. It is not affiliated with, endorsed by or sponsored by any of the sites it opens. You sign in to each site on that site's own page, and that site's terms apply to your account.
 
