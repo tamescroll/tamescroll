@@ -219,6 +219,17 @@ export function platformOf(host) {
 /** The SHAPE of the path, never the path. "watch" tells us a player is
  * involved; the video id tells us what he watched, and is exactly what
  * must never be here. */
+/**
+ * Whether a YouTube page belongs to a signed-in visitor, from the page's
+ * own cookies (2026-12-14, ZV: the Home feed switch brings back a feed
+ * only when signed in; signed out it is random viral video). SAPISID and
+ * its __Secure- twins are set on sign-in and are readable by page script
+ * (YouTube's own code hashes SAPISID for its API calls). False when unsure.
+ */
+export function youtubeSignedIn(cookie) {
+  return /(^|;\s*)(SAPISID|__Secure-3PAPISID|__Secure-1PAPISID)=[^;]+/.test(String(cookie || ''));
+}
+
 export function pageKind(platform, path) {
   var p = String(path || '');
   if (platform === 'youtube') {

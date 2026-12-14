@@ -55,15 +55,67 @@
   }
 
   // ---- swiping between videos ---------------------------------------
-  if (KID.swipeOff) {
+  // A SHORT PLAYS ALONE (2026-12-13). YouTube now forces every Short into
+  // its Shorts player (a server redirect sends /watch?v=<shortId> back to
+  // /shorts/<id>), so the app lets the Short load there and this lock
+  // keeps the swipe, wheel and arrow keys from stepping to the next one.
+  // Today's player: body.page-shorts > ... > shorts-carousel >
+  // #carousel-scrollable-wrapper > #carousel-items (moved by transform).
+  // ALWAYS, whatever "Swiping between videos" says (ZV 2026-12-14: the
+  // Shorts switch is gone and a Short from a link plays alone). That
+  // switch still decides the fullscreen watch-player swipe below.
+  var SHORTS_CAROUSEL =
+    "shorts-carousel, #carousel-scrollable-wrapper, #carousel-items, #shorts-moveable-container";
+  function onShortsPage() {
+    return /^\/shorts\/[A-Za-z0-9_-]{6,}\/?$/.test(location.pathname || "");
+  }
+  function inShortsCarousel(t) {
+    try {
+      return onShortsPage() && !!(t && t.closest && t.closest(SHORTS_CAROUSEL));
+    } catch (e) {
+      return false;
+    }
+  }
+  {
     var start = null;
+    window.addEventListener(
+      "wheel",
+      function (e) {
+        if (!inShortsCarousel(e.target)) return;
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      { capture: true, passive: false }
+    );
+    window.addEventListener(
+      "keydown",
+      function (e) {
+        if (!onShortsPage()) return;
+        var k = e.key;
+        if (k !== "ArrowUp" && k !== "ArrowDown" && k !== "PageUp" && k !== "PageDown" && k !== "j" && k !== "k") return;
+        var tg = e.target;
+        if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      },
+      true
+    );
+    try {
+      var lockCss = document.createElement("style");
+      lockCss.id = "ts-shorts-lock";
+      lockCss.textContent = SHORTS_CAROUSEL.split(",").map(function (x) {
+        return "body.page-shorts " + x.trim();
+      }).join(", ") + " { touch-action: none !important; }";
+      (document.head || document.documentElement).appendChild(lockCss);
+    } catch (e) {}
     // On window, in the capture phase: the first listener anything can
     // have, and registered before YouTube's own scripts run.
     window.addEventListener(
       "touchstart",
       function (e) {
         var t = e.touches && e.touches[0];
-        start = t && fullscreen() && inPlayer(e.target) ? { x: t.clientX, y: t.clientY, moved: false } : null;
+        start = t && ((KID.swipeOff && fullscreen() && inPlayer(e.target)) || inShortsCarousel(e.target))
+          ? { x: t.clientX, y: t.clientY, moved: false } : null;
       },
       { capture: true, passive: true }
     );
@@ -184,6 +236,57 @@
       },
       true
     );
+
+    // THE BACKSTOP NO SELECTOR HAS TO KEEP UP WITH (2026-12-13 audit: 2
+    // of 5 videos still moved on, once through "Up next in 8" into a Mix).
+    // YouTube can decide a video ended from its own clock (its player goes
+    // to ended-mode the tick we pause it), and a post-roll ad that loads
+    // in the last second skips the pause above entirely. Whatever draws
+    // the countdown, autoplay is the router moving to ANOTHER video with
+    // no tap behind it. So: a step from one watch page to a different
+    // video, more than a few seconds after the last touch, click or key,
+    // is dropped. A tap on a video, on "Play next" or on a playlist item
+    // is a gesture and goes through.
+    var lastGesture = 0;
+    var GESTURE_MS = 4000;
+    ["pointerdown", "touchstart", "mousedown", "keydown", "click"].forEach(function (t) {
+      window.addEventListener(t, function () { lastGesture = Date.now(); }, { capture: true, passive: true });
+    });
+    function videoIdOf(url) {
+      try {
+        var u = new URL(String(url), location.href);
+        if (u.pathname.indexOf("/watch") !== 0) return null;
+        return u.searchParams.get("v");
+      } catch (e) { return null; }
+    }
+    function isAutonav(url) {
+      if (url == null) return false;
+      var here = videoIdOf(location.href);
+      var next = videoIdOf(url);
+      if (!here || !next || here === next) return false;
+      return Date.now() - lastGesture > GESTURE_MS;
+    }
+    ["pushState", "replaceState"].forEach(function (name) {
+      var orig = history[name];
+      if (typeof orig !== "function" || orig.__tsAutonav) return;
+      var hooked = function (state, title, url) {
+        if (isAutonav(url)) {
+          // The router may already be drawing the next video, so dropping
+          // the address change alone could leave it playing under the old
+          // URL. Reload the video he picked instead: he lands back on it,
+          // never on the next one.
+          try {
+            var vs = document.querySelectorAll("video");
+            for (var i = 0; i < vs.length; i++) { try { vs[i].pause(); } catch (e) {} }
+          } catch (e) {}
+          try { location.replace(location.href); } catch (e) {}
+          return;
+        }
+        return orig.apply(this, arguments);
+      };
+      hooked.__tsAutonav = true;
+      try { history[name] = hooked; } catch (e) {}
+    });
   }
 
   // ---- touch lock -----------------------------------------------------
