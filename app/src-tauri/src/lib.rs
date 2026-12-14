@@ -3475,14 +3475,15 @@ mod tests {
         // The current bring-back prefs must reach the payload: a shown
         // surface's selectors disappear from it. Held for YouTube: a list
         // held for another platform never dresses a YouTube page (#50).
+        // (Was Shorts; Shorts have had no switch since 2026-12-14.)
         set_shown_platform("youtube");
-        set_shown_state(vec!["shorts".into()]);
+        set_shown_state(vec!["home_chips".into()]);
         let js_shown = page_load_rules_script("https://www.youtube.com/").expect("rules");
         // The what's-hidden count (#76) after it names every surface's
         // selectors as data, shown ones included; the CSS is what counts.
         let js_shown = js_shown.split("globalThis.__TS_PAGE_CFG__").next().unwrap();
         assert!(
-            !js_shown.contains("ytd-reel-shelf-renderer"),
+            !js_shown.contains("ytd-feed-filter-chip-bar-renderer"),
             "shown surface must not be hidden by the page-load payload"
         );
         set_shown_state(Vec::new());
@@ -3721,19 +3722,30 @@ mod tests {
             "home selectors should be present by default"
         );
 
-        let shorts_shown = page_css(
+        assert!(
+            default_css.contains("ytd-feed-filter-chip-bar-renderer"),
+            "chips selectors should be present by default"
+        );
+
+        // (Was Shorts; Shorts have had no switch since 2026-12-14, so
+        // naming them changes nothing -- see shorts_have_no_switch...)
+        let chips_shown = page_css(
             "https://www.youtube.com/",
             "youtube",
             false,
-            &["shorts".to_string()],
+            &["home_chips".to_string()],
         );
         assert!(
-            !shorts_shown.contains("ytd-reel-shelf-renderer"),
-            "shorts selectors must be absent once shorts is shown"
+            !chips_shown.contains("ytd-feed-filter-chip-bar-renderer"),
+            "chips selectors must be absent once chips are shown"
         );
         assert!(
-            shorts_shown.contains("ytd-rich-grid-renderer"),
-            "home selectors must remain when only shorts is shown"
+            chips_shown.contains("ytd-rich-grid-renderer"),
+            "home selectors must remain when only chips are shown"
+        );
+        assert!(
+            chips_shown.contains("ytd-reel-shelf-renderer"),
+            "shorts selectors stay"
         );
     }
 
