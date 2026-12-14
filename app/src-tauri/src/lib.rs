@@ -2653,6 +2653,16 @@ pub(crate) fn resolve_address(input: &str) -> Option<tauri::Url> {
     if text.is_empty() {
         return None;
     }
+    if let Some(u) = typed_address(text) {
+        return Some(u);
+    }
+    let mut search = tauri::Url::parse("https://duckduckgo.com/").ok()?;
+    search.query_pairs_mut().append_pair("q", text).append_pair("kp", "1");
+    Some(search)
+}
+
+/// The box's input when it reads as an http(s) address, else None.
+fn typed_address(text: &str) -> Option<tauri::Url> {
     let lower = text.to_ascii_lowercase();
     let address = if lower.starts_with("https://") || lower.starts_with("http://") {
         text.parse::<tauri::Url>().ok()
@@ -2664,15 +2674,50 @@ pub(crate) fn resolve_address(input: &str) -> Option<tauri::Url> {
     } else {
         None
     };
-    if let Some(u) = address.filter(|u| {
+    address.filter(|u| {
         matches!(u.scheme(), "https" | "http")
             && u.host_str().is_some_and(|h| h.contains('.') || h == "localhost")
-    }) {
-        return Some(u);
+    })
+}
+
+/// SEARCH THE SITE YOU'RE ON (ZV 2026-12-14). A young tester on YouTube
+/// typed into our top bar instead of YouTube's own search box and got a
+/// page of web results. So the box opened FROM a site searches THAT site:
+/// words go to the site's own search page, an address still opens as an
+/// address, and the web search above stays the home screen's. Each page
+/// is the one the site's own search box lands on, on the same hosts
+/// `link_host_belongs` lets a link open (the test holds the two together).
+pub(crate) fn site_search_url(platform: &str, query: &str) -> Option<tauri::Url> {
+    let (base, key) = match platform {
+        "youtube" => ("https://www.youtube.com/results", "search_query"),
+        "reddit" => ("https://www.reddit.com/search/", "q"),
+        "x" => ("https://x.com/search", "q"),
+        "tiktok" => ("https://www.tiktok.com/search", "q"),
+        "instagram" => ("https://www.instagram.com/explore/search/keyword/", "q"),
+        "facebook" => ("https://www.facebook.com/search/top/", "q"),
+        "twitch" => ("https://www.twitch.tv/search", "term"),
+        "linkedin" => ("https://www.linkedin.com/search/results/all/", "keywords"),
+        "pinterest" => ("https://www.pinterest.com/search/pins/", "q"),
+        _ => return None,
+    };
+    let text = query.trim();
+    if text.is_empty() {
+        return None;
     }
-    let mut search = tauri::Url::parse("https://duckduckgo.com/").ok()?;
-    search.query_pairs_mut().append_pair("q", text).append_pair("kp", "1");
-    Some(search)
+    let mut u = tauri::Url::parse(base).ok()?;
+    u.query_pairs_mut().append_pair(key, text);
+    Some(u)
+}
+
+/// The box's answer when it was opened from a site: an address stays an
+/// address; anything `resolve_address` would web-search searches the site
+/// instead. No site (or one we don't know) is the plain home-screen box.
+pub(crate) fn resolve_address_on(input: &str, site: Option<&str>) -> Option<tauri::Url> {
+    let text = input.trim();
+    if typed_address(text).is_some() {
+        return resolve_address(text);
+    }
+    site.and_then(|id| site_search_url(id, text)).or_else(|| resolve_address(text))
 }
 
 /// Opens what the search-or-type box resolved to, in the same webview a
@@ -2688,8 +2733,9 @@ async fn open_address(
     strength: u32,
     gender: String,
     shown_map: Option<HashMap<String, Vec<String>>>,
+    site: Option<String>,
 ) -> Result<(), String> {
-    let url = resolve_address(&input).ok_or_else(|| "nothing to open".to_string())?;
+    let url = resolve_address_on(&input, site.as_deref()).ok_or_else(|| "nothing to open".to_string())?;
     set_gaze_state(&mode);
     set_blur_px(strength);
     set_user_gender_state(&gender);
@@ -3039,6 +3085,43 @@ mod tests {
             assert!(q.contains(&("q".into(), text.into())), "{text}: query carried as typed");
             assert!(q.contains(&("kp".into(), "1".into())), "{text}: strict safe search");
         }
+    }
+
+    /// ZV 2026-12-14: the box opened from a site searches that site. Words
+    /// go to the site's own search page, on a host a link to that site may
+    /// open; addresses (and a typed duckduckgo.com) still open as typed;
+    /// no site, or an unknown one, is the home-screen web search.
+    #[test]
+    fn box_opened_from_a_site_searches_that_site() {
+        let sites = [
+            "youtube", "reddit", "x", "tiktok", "instagram", "facebook", "twitch", "linkedin", "pinterest",
+        ];
+        // Every platform the launcher lists has a search page.
+        for p in PLATFORMS {
+            assert!(sites.contains(&p.id), "{} needs a site search", p.id);
+        }
+        for id in sites {
+            let u = resolve_address_on("  minecraft & cats ", Some(id)).expect("a search");
+            assert!(link_host_belongs(id, u.host_str().unwrap_or("")), "{id}: {u} is not a {id} page");
+            assert_eq!(u.scheme(), "https");
+            let vals: Vec<String> = u.query_pairs().map(|(_, v)| v.into_owned()).collect();
+            assert!(vals.contains(&"minecraft & cats".to_string()), "{id}: query carried as typed: {u}");
+            // An address is still an address, whatever site the box came from.
+            let a = resolve_address_on("example.com/a", Some(id)).unwrap();
+            assert_eq!(a.as_str(), "https://example.com/a");
+            let d = resolve_address_on("duckduckgo.com/?q=x", Some(id)).unwrap();
+            assert_eq!(d.host_str(), Some("duckduckgo.com"), "{id}: a typed address is opened");
+            // Never a scheme other than http(s), from a site either.
+            let j = resolve_address_on("javascript:alert(1)", Some(id)).unwrap();
+            assert!(link_host_belongs(id, j.host_str().unwrap_or("")), "{id}: searched as text");
+        }
+        assert_eq!(
+            resolve_address_on("cats", Some("youtube")).unwrap().as_str(),
+            "https://www.youtube.com/results?search_query=cats"
+        );
+        assert_eq!(resolve_address_on("cats", None).unwrap().host_str(), Some("duckduckgo.com"));
+        assert_eq!(resolve_address_on("cats", Some("nope")).unwrap().host_str(), Some("duckduckgo.com"));
+        assert_eq!(resolve_address_on("  ", Some("youtube")), None);
     }
 
     /// 1107: a link may pick the PAGE, never the PLATFORM. Red-proved by
