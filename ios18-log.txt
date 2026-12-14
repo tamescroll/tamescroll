@@ -1,0 +1,60 @@
+2026-12-14 08:25:10.866 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] AssertionCapability::AssertionCapability: taking assertion Foreground
+2026-12-14 08:25:10.866 Df tamescroll[31817:173cf] [com.apple.WebKit:ProcessSuspension] 0x11600ca10 - ProcessAssertion::acquireSync Trying to take RBS assertion 'NetworkProcess Foreground Assertion' for process with PID=31905
+2026-12-14 08:25:10.868 Df tamescroll[31817:173cf] [com.apple.WebKit:ProcessSuspension] 0x11600ca10 - ProcessAssertion() Successfully granted capability
+2026-12-14 08:25:10.888 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x1160080b0 - NetworkProcessProxy::sendXPCEndpointToProcess(0x116000e20) state = 1 has connection = 1 XPC endpoint message = 0x600003d09590
+2026-12-14 08:25:10.888 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x1160080b0 - NetworkProcessProxy::sendXPCEndpointToProcess(0x116002410) state = 1 has connection = 1 XPC endpoint message = 0x600003d09590
+2026-12-14 08:25:10.975 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSuspension] 0x116003f00 - [PID=31905, throttler=0x116008140] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Process initialization'
+2026-12-14 08:25:11.073 E  tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x116000e20 - [PID=31863] WebProcessProxy::didBecomeUnresponsive:
+2026-12-14 08:25:11.073 E  tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::processDidBecomeUnresponsive:
+2026-12-14 08:25:11.100 Df tamescroll[31817:173cf] [com.apple.xpc:connection] [0x107214960] Re-initialization successful; calling out to event handler with XPC_ERROR_CONNECTION_INTERRUPTED
+2026-12-14 08:25:11.567 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::decidePolicyForNavigationAction: frameID=13, isMainFrame=1, navigationID=29
+2026-12-14 08:25:11.576 A  tamescroll[31817:173cd] (CoreFoundation) Loading Preferences From User Session CFPrefsD
+2026-12-14 08:25:11.578 Df tamescroll[31817:173cd] [com.apple.xpc:connection] [0x600003d252c0] activating connection: mach=true listener=false peer=false name=com.apple.Safari.SafeBrowsing.Service
+2026-12-14 08:25:11.593 Df tamescroll[31817:173bd] [com.apple.WebKit:AppSSO] 0x116000720 - SOAuthorizationCoordinator::tryAuthorize
+2026-12-14 08:25:11.671 A  tamescroll[31817:173bd] (AppSSO) canPerformAuthorizationWithURL
+2026-12-14 08:25:11.674 A  tamescroll[31817:173bd] (AppSSOCore) canPerformAuthorizationWithURL
+2026-12-14 08:25:11.675 A  tamescroll[31817:173bd] (AppSSOCore) canPerformAuthorizationWithURL
+2026-12-14 08:25:11.675 A  tamescroll[31817:173bd] (AppSSOCore) canPerformAuthorizationWithURL
+2026-12-14 08:25:11.681 Df tamescroll[31817:173bd] [com.apple.authkit:siwa] Should process URL called
+2026-12-14 08:25:11.683 Df tamescroll[31817:173bd] [com.apple.authkit:siwa] Fetching native takeover URLs
+2026-12-14 08:25:11.687 Df tamescroll[31817:173bd] [com.apple.xpc:connection] [0x107126190] activating connection: mach=true listener=false peer=false name=com.apple.ak.authorizationservices.xpc
+2026-12-14 08:25:11.726 Df tamescroll[31817:173bd] [com.apple.authkit:siwa] Native takeover URLs fetched
+2026-12-14 08:25:11.726 Df tamescroll[31817:173bd] [com.apple.authkit:siwa] URL shouldn't be processed
+2026-12-14 08:25:11.727 Df tamescroll[31817:173bd] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient init]  on <SOConfigurationClient: 0x6000004782e0>
+2026-12-14 08:25:11.727 Df tamescroll[31817:173bd] [com.apple.xpc:connection] [0x1070183b0] activating connection: mach=true listener=false peer=false name=com.apple.AppSSO.service-xpc
+2026-12-14 08:25:11.728 Df tamescroll[31817:173bd] [com.apple.AppSSO:SOServiceConnection] <SOServiceConnection: 0x600000478380>: new XPC connection
+2026-12-14 08:25:11.731 Df tamescroll[31817:173bd] [com.apple.AppSSO:SOConfigurationClient] -[SOConfigurationClient _reloadConfig]  on <SOConfigurationClient: 0x6000004782e0>
+2026-12-14 08:25:11.732 Df tamescroll[31817:173bd] [com.apple.AppSSO:SOClient] -[SOClient configurationWithCompletion:]  on <SOClient: 0x6000000f8170>
+2026-12-14 08:25:12.501 Df tamescroll[31817:173bd] [com.apple.AppSSO:SOClient] configurationWithCompletion: success = YES, error = (null)
+2026-12-14 08:25:12.502 Df tamescroll[31817:173bd] [com.apple.WebKit:AppSSO] 0x116000720 - SOAuthorizationCoordinator::tryAuthorize: The requested URL is not registered for AppSSO handling. No further action needed.
+2026-12-14 08:25:12.502 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x116000e20 - [PID=31863] WebProcessProxy::didBecomeResponsive:
+2026-12-14 08:25:12.502 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::processDidBecomeResponsive:
+2026-12-14 08:25:12.503 A  tamescroll[31817:173bd] (libsystem_containermanager.dylib) container_system_group_path_for_identifier
+2026-12-14 08:25:12.503 Df tamescroll[31817:173bd] [com.apple.containermanager:xpc] Requesting container lookup; class = 13, identifier = com.apple.nsurlsessiond, group_identifier = systemgroup.com.apple.nsurlstoragedresources, create = 1, temp = 0, euid = 501, uid = 501
+2026-12-14 08:25:12.503 A  tamescroll[31817:173bd] (libsystem_containermanager.dylib) container_query_t
+2026-12-14 08:25:12.503 Df tamescroll[31817:173bd] [com.apple.containermanager:xpc] Query; euid = 501, uid = 501, class = 13, identifier = [com.apple.nsurlsessiond](1), flags = 900000003
+2026-12-14 08:25:12.505 Df tamescroll[31817:173bd] [com.apple.containermanager:unspecified] container_query_get_single_result: success
+2026-12-14 08:25:12.505 A  tamescroll[31817:173bd] (libsystem_containermanager.dylib) container_copy_object
+2026-12-14 08:25:12.506 Df tamescroll[31817:173bd] [com.apple.containermanager:unspecified] container_system_group_path_for_identifier: success
+2026-12-14 08:25:12.506 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSuspension] 0x116002410 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+2026-12-14 08:25:12.536 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x116002410 - GPUProcessProxy::didCreateContextForVisibilityPropagation: webPageProxyID: 9, pagePID: 10, contextID: 1136038890
+2026-12-14 08:25:12.538 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] Created visibility propagation interaction <_UIVisibilityPropagationInteraction: 0x6000066ccba0> for process with PID=31893
+2026-12-14 08:25:12.608 Df tamescroll[31817:173bd] [com.apple.WebKit:ViewState] 0x107847a00 (pageProxyID=9) -[WKWebView _didCommitLayerTree:] - finally received commit 6.42s after visible content rect update request; transactionID 1
+2026-12-14 08:25:14.632 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::decidePolicyForNavigationAction: listener called: frameID=13, isMainFrame=1, navigationID=29, policyAction=0, safeBrowsingWarning=0, isAppBoundDomain=0, wasNavigationIntercepted=0
+2026-12-14 08:25:14.634 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::receivedNavigationActionPolicyDecision: frameID=13, isMainFrame=1, navigationID=29, policyAction=0
+2026-12-14 08:25:14.635 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSwapping] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::decidePolicyForNavigationAction: keep using process 31863 for navigation, reason=Process has not yet committed any provisional loads
+2026-12-14 08:25:14.635 Df tamescroll[31817:173bd] [com.apple.WebKit:Process] 0x116000e20 - [PID=31863] WebProcessProxy::canTerminateAuxiliaryProcess: returns false (pageCount=1, provisionalPageCount=0, suspendedPageCount=0, m_isInProcessCache=0, m_shutdownPreventingScopeCounter=0)
+2026-12-14 08:25:14.637 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::didStartProvisionalLoadForFrame: frameID=13, isMainFrame=1
+2026-12-14 08:25:14.637 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x116000e20 - [PID=31863] WebProcessProxy::didStartProvisionalLoadForMainFrame:
+2026-12-14 08:25:14.676 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::didNavigateWithNavigationDataShared:
+2026-12-14 08:25:14.688 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::didCommitLoadForFrame: frameID=13, isMainFrame=1
+2026-12-14 08:25:14.995 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::didFinishLoadForFrame: frameID=13, isMainFrame=1
+2026-12-14 08:25:14.995 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSuspension] 0x116005070 - NavigationState will release its process network assertion soon because the page load completed
+2026-12-14 08:25:14.995 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSuspension] 0x1160015f0 - [PID=31863, throttler=0x116000eb0] ProcessThrottler::Activity::invalidate: Ending foreground activity / 'Client navigation'
+2026-12-14 08:25:15.132 Df tamescroll[31817:173bd] [com.apple.WebKit:Loading] 0x10804da18 - [pageProxyID=9, webPageID=10, PID=31863] WebPageProxy::didFinishDocumentLoadForFrame: frameID=13, isMainFrame=1
+2026-12-14 08:25:15.195 Df tamescroll[31817:175d1] [com.apple.network:path] nw_path_libinfo_path_check [C7673D1D-233A-4654-AC63-4640EFF441AE Hostname#b043349d:0 tcp, legacy-socket, attribution: developer]
+	libinfo check path: satisfied (Path is satisfied), interface: en0
+2026-12-14 08:25:15.220 Df tamescroll[31817:173bd] [com.apple.runningboard:process] Hit the server for a process handle 33e791600007c49 that resolved to: [app<app.tamescroll.client((null))>:31817]
+2026-12-14 08:25:16.775 Df tamescroll[31817:173bd] [com.apple.KeyboardArbiter:Client] RX sceneBecameFocused:(null)
+2026-12-14 08:25:17.997 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSuspension] 0x116005070 NavigationState is releasing background process assertion because a page load completed
+2026-12-14 08:25:17.997 Df tamescroll[31817:173bd] [com.apple.WebKit:ProcessSuspension] 0x116003f60 - [PID=31863, throttler=0x116000eb0] ProcessThrottler::Activity::invalidate: Ending background activity / 'Page Load'
