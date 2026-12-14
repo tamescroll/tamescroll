@@ -107,7 +107,7 @@ import {
 } from './region-blur.mjs';
 import * as videoRegion from './video-region.mjs';
 import { createTextMatcher } from './text-signals.mjs';
-import { buildReport, reportViolations, platformOf, pageKind, imgDiagRead } from './diag-report.mjs';
+import { buildReport, reportViolations, platformOf, pageKind, imgDiagRead, youtubeSignedIn } from './diag-report.mjs';
 import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR } from './shorts-redirect.mjs';
 import { planForMode, rotateBudget } from './pipeline-plan.mjs';
 import { createWorkerClient } from './worker-client.mjs';
@@ -277,8 +277,20 @@ if (
         }
       } catch (e) {}
     };
+    // data-ts-signed-in: the always-on "home_signed_out" rules in
+    // youtube.txt hide the home feed for a signed-out visitor even with
+    // the Home feed switch on. Fails closed: no attribute reads as out.
+    var tsSignedLast = null;
+    var syncSignedIn = function () {
+      if (tsPagePlatform !== 'youtube') return;
+      var v = youtubeSignedIn(document.cookie) ? '1' : '0';
+      if (v === tsSignedLast) return;
+      tsSignedLast = v;
+      document.documentElement.setAttribute('data-ts-signed-in', v);
+    };
     var syncTsPage = function () {
       closeAppNag();
+      syncSignedIn();
       if (shortsToWatch() || reelToWatch()) return;
       var k = pageKind(tsPagePlatform, location.pathname);
       if (k === tsPageLast) return;

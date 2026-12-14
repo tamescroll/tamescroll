@@ -111,6 +111,26 @@ m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not
 m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-section-list-renderer
 
 
+!surface: home_signed_out Home feed when signed out
+
+! THE HOME FEED COMES BACK ONLY FOR A SIGNED-IN VISITOR (ZV 2026-12-14,
+! after tester feedback that signed-out YouTube shows junk). Signed out,
+! YouTube's home is random viral video, so these rules hide it even with
+! the Home feed switch on; signed in, the switch alone decides. Always
+! on (rules.rs is_always_on), scoped on data-ts-signed-in, which the gaze
+! bundle and the extension set from the SAPISID cookie. Fails closed: no
+! attribute reads as signed out. Same selectors as the Home feed surface.
+! test: signed out, Home feed switch ON, on m.youtube.com/ ->
+!   the feed body is empty; signed in it shows; channels still render
+youtube.com##html:not([data-ts-signed-in="1"]) ytd-browse[page-subtype="home"] ytd-rich-grid-renderer
+m.youtube.com##html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer
+m.youtube.com##html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-single-column-browse-results-renderer ytm-rich-section-renderer
+m.youtube.com##html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-item-section-renderer
+m.youtube.com##html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-shelf-renderer
+m.youtube.com##html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-shelf-renderer
+m.youtube.com##html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-section-list-renderer
+
+
 ! ============================================================
 ! FEED SHELVES — the junk that is not the feed
 ! ============================================================

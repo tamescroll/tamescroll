@@ -294,8 +294,12 @@ pub struct Surface {
 /// are hidden everywhere with no way back; a Short opened from a link
 /// still plays, alone, with the swipe to the next one locked
 /// (kid-controls.js, gaze shorts-redirect.mjs).
+///
+/// `home_signed_out` (ZV 2026-12-14): the Home feed switch brings back a
+/// feed only for a signed-in visitor; signed out these rules keep it
+/// hidden, scoped on the data-ts-signed-in attribute the gaze bundle sets.
 fn is_always_on(id: &str) -> bool {
-    matches!(id, "ads" | "mobile_nags" | "promoted" | "shorts")
+    matches!(id, "ads" | "mobile_nags" | "promoted" | "shorts" | "home_signed_out")
 }
 
 /// Surfaces that ship SHOWN. Owner, 2026-08-27, looking at a watch page
