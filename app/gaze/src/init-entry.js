@@ -190,17 +190,15 @@ if (
     //   - the click hook, the history hook and the tick send any step to
     //     ANOTHER Short back to soloId;
     //   - the swipe, wheel and arrow keys that move the carousel are
-    //     swallowed in kid-controls.js, under "Swiping between videos";
-    //     when that is shown it sets __TS_SHORTS_FEED_OK and the guard
-    //     here stands down, so the feed works as YouTube made it.
+    //     swallowed in kid-controls.js, always (ZV 2026-12-14: no Shorts
+    //     switch, a Short from a link plays alone).
     var soloId = tsPagePlatform === 'youtube' ? shortIdOf(location.pathname) : null;
     var shortsToWatch = function () {
       if (tsPagePlatform !== 'youtube') return false;
       var here = shortIdOf(location.pathname);
       var w = shortsSoloExitFor(location.pathname + location.search, location.href,
-        window.__TS_SHORTS_FEED_OK ? null : soloId);
+        soloId);
       if (!w) {
-        if (here && window.__TS_SHORTS_FEED_OK) soloId = here;
         if (here && !soloId) soloId = here;
         if (!here) soloId = null;
         return false;
@@ -235,7 +233,7 @@ if (
         var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
         if (!a) return;
         var w = shortsSoloExitFor(a.getAttribute('href'), location.href,
-          shortIdOf(location.pathname) && !window.__TS_SHORTS_FEED_OK ? soloId : null);
+          shortIdOf(location.pathname) ? soloId : null);
         if (!w) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -247,8 +245,7 @@ if (
         var hooked = function (state, title, url) {
           if (url != null) {
             var onShort = !!shortIdOf(location.pathname);
-            var w = shortsSoloExitFor(url, location.href,
-              onShort && !window.__TS_SHORTS_FEED_OK ? soloId : null);
+            var w = shortsSoloExitFor(url, location.href, onShort ? soloId : null);
             if (w) {
               // Already on the allowed Short: drop the step to the next one.
               if (w === location.pathname) return;

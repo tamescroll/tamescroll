@@ -61,8 +61,9 @@
   // keeps the swipe, wheel and arrow keys from stepping to the next one.
   // Today's player: body.page-shorts > ... > shorts-carousel >
   // #carousel-scrollable-wrapper > #carousel-items (moved by transform).
-  // With "Swiping between videos" shown, the flag below tells the gaze
-  // bundle's router guard to let the feed advance too.
+  // ALWAYS, whatever "Swiping between videos" says (ZV 2026-12-14: the
+  // Shorts switch is gone and a Short from a link plays alone). That
+  // switch still decides the fullscreen watch-player swipe below.
   var SHORTS_CAROUSEL =
     "shorts-carousel, #carousel-scrollable-wrapper, #carousel-items, #shorts-moveable-container";
   function onShortsPage() {
@@ -75,10 +76,7 @@
       return false;
     }
   }
-  if (!KID.swipeOff) {
-    try { window.__TS_SHORTS_FEED_OK = 1; } catch (e) {}
-  }
-  if (KID.swipeOff) {
+  {
     var start = null;
     window.addEventListener(
       "wheel",
@@ -116,7 +114,7 @@
       "touchstart",
       function (e) {
         var t = e.touches && e.touches[0];
-        start = t && ((fullscreen() && inPlayer(e.target)) || inShortsCarousel(e.target))
+        start = t && ((KID.swipeOff && fullscreen() && inPlayer(e.target)) || inShortsCarousel(e.target))
           ? { x: t.clientX, y: t.clientY, moved: false } : null;
       },
       { capture: true, passive: true }

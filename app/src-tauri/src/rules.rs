@@ -287,8 +287,15 @@ pub struct Surface {
 /// than per-file because the marker convention is the same everywhere.
 /// None has a toggle of its own: nags never come back, and `ads` and
 /// `promoted` follow the per-platform ads switch (lib.rs ADS_SURFACE).
+///
+/// `shorts` joined 2026-12-14 (ZV, on tester feedback that Shorts "show
+/// trash things"): signed out, the Shorts feed a switch brought back is
+/// random viral video, which is a legal and a young-user problem. Shorts
+/// are hidden everywhere with no way back; a Short opened from a link
+/// still plays, alone, with the swipe to the next one locked
+/// (kid-controls.js, gaze shorts-redirect.mjs).
 fn is_always_on(id: &str) -> bool {
-    matches!(id, "ads" | "mobile_nags" | "promoted")
+    matches!(id, "ads" | "mobile_nags" | "promoted" | "shorts")
 }
 
 /// Surfaces that ship SHOWN. Owner, 2026-08-27, looking at a watch page

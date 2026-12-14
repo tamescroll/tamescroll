@@ -3776,11 +3776,6 @@ mod tests {
                 r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer"#,
             ),
             (
-                "shorts",
-                "ytd-reel-shelf-renderer",
-                "ytm-pivot-bar-item-renderer:has(> .pivot-shorts)",
-            ),
-            (
                 "watch_recs",
                 "ytd-watch-next-secondary-results-renderer",
                 "ytm-single-column-watch-next-results-renderer ytm-video-with-context-renderer",
@@ -3811,6 +3806,21 @@ mod tests {
     /// have no switch. (Ads used to be pinned the same way; since #23
     /// they follow the per-platform ads switch -- see
     /// ads_switch_shows_ad_surfaces_and_keeps_the_rest_hidden.)
+    #[test]
+    fn shorts_have_no_switch_and_stay_hidden_when_named() {
+        // ZV 2026-12-14: the Shorts switch is gone. An old saved "shown"
+        // list that still names it must not bring them back.
+        assert!(
+            !surfaces("youtube".to_string()).iter().any(|s| s.id == "shorts"),
+            "Shorts must not be offered as a switch"
+        );
+        let css = page_css("https://m.youtube.com/", "youtube", false, &["shorts".to_string()]);
+        assert!(
+            css.contains("ytm-pivot-bar-item-renderer:has(> .pivot-shorts) { display: none !important; }"),
+            "the Shorts tab stays hidden with shorts in the shown list"
+        );
+    }
+
     #[test]
     fn always_on_nag_surface_cannot_be_shown() {
         let nag = rules::platform_surfaces("youtube")
