@@ -279,7 +279,7 @@ if (
     };
     // data-ts-signed-in: the always-on "home_signed_out" rules in
     // youtube.txt hide the home feed for a signed-out visitor even with
-    // the Home feed switch on. Fails closed: no attribute reads as out.
+    // the Home feed switch on. Rules fail open: only a page marked "0" is hidden.
     var tsSignedLast = null;
     var syncSignedIn = function () {
       if (tsPagePlatform !== 'youtube') return;
