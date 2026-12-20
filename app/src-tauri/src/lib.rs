@@ -4016,7 +4016,7 @@ mod tests {
     fn home_feed_switch_on_still_hides_the_signed_out_feed() {
         // ZV 2026-12-14: the Home feed switch brings a feed back only for
         // a signed-in visitor. With it on, the signed-out rule stays.
-        let signed_out = r#"html:not([data-ts-signed-in="1"]):not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer { display: none !important; }"#;
+        let signed_out = r#"html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer { display: none !important; }"#;
         let on = page_css("https://m.youtube.com/", "youtube", false, &["home".to_string()]);
         assert!(on.contains(signed_out), "signed-out home rule must survive the switch");
         assert!(
