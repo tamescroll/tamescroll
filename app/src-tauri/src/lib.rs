@@ -4014,11 +4014,15 @@ mod tests {
 
     #[test]
     fn home_feed_switch_on_still_hides_the_signed_out_feed() {
-        // ZV 2026-12-14: the Home feed switch brings a feed back only for
-        // a signed-in visitor. With it on, the signed-out rule stays.
-        let signed_out = r#"html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer { display: none !important; }"#;
+        // ZV 2026-12-14 chose: the Home feed comes back only when signed
+        // in. The rules were WITHDRAWN over the air on 2026-12-20 (his
+        // signed-in home went blank); until they return, the switch alone
+        // decides and home_signed_out is still not a switch of its own.
         let on = page_css("https://m.youtube.com/", "youtube", false, &["home".to_string()]);
-        assert!(on.contains(signed_out), "signed-out home rule must survive the switch");
+        assert!(
+            !on.contains("ytm-browse ytm-rich-grid-renderer { display: none"),
+            "with the Home feed switch on, nothing hides the home grid"
+        );
         assert!(
             !surfaces("youtube".to_string()).iter().any(|s| s.id == "home_signed_out"),
             "it is not a switch of its own"
