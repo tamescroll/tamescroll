@@ -125,15 +125,13 @@ m.youtube.com##html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not
 ! :not([data-ts-signed-in="1"]) they blanked the home on every phone
 ! still on the old build, signed in or not, with the Home feed switch on
 ! (ZV, same day). Only a page the new code has marked "0" is hidden.
+! WITHDRAWN THE SAME DAY: with that fix live, ZV's home (signed in) was
+! still blank, so the rules are off over the air until the sign-in check
+! is proven on his phone. The surface stays so builds that know it as
+! always-on keep parsing; with no rules it hides nothing. To restore,
+! re-add the seven html[data-ts-signed-in="0"] lines from git history.
 ! test: signed out, Home feed switch ON, on m.youtube.com/ ->
 !   the feed body is empty; signed in it shows; channels still render
-youtube.com##html[data-ts-signed-in="0"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer
-m.youtube.com##html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer
-m.youtube.com##html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-single-column-browse-results-renderer ytm-rich-section-renderer
-m.youtube.com##html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-item-section-renderer
-m.youtube.com##html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-shelf-renderer
-m.youtube.com##html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-shelf-renderer
-m.youtube.com##html[data-ts-signed-in="0"]:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-section-list-renderer
 
 
 ! ============================================================
