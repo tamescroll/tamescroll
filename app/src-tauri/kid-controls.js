@@ -115,7 +115,7 @@
       function (e) {
         var t = e.touches && e.touches[0];
         start = t && ((KID.swipeOff && fullscreen() && inPlayer(e.target)) || inShortsCarousel(e.target))
-          ? { x: t.clientX, y: t.clientY, moved: false } : null;
+          ? { x: t.clientX, y: t.clientY, moved: false, target: e.target, id: t.identifier } : null;
       },
       { capture: true, passive: true }
     );
@@ -132,12 +132,28 @@
         if (!start.moved && Math.abs(t.clientX - start.x) < SWIPE_PX && Math.abs(t.clientY - start.y) < SWIPE_PX) {
           return;
         }
+        if (!start.moved) cancelHeld(start, t);
         start.moved = true;
         if (e.cancelable) e.preventDefault();
         e.stopImmediatePropagation();
       },
       { capture: true, passive: false }
     );
+    // YouTube's Shorts overlay opens its menu sheet on a long press: a
+    // touchstart with no touchmove or touchend within ~500ms. Swallowing
+    // both left every blocked swipe looking like a held finger, and an
+    // empty white sheet (#bottom-sheet) rose under the Short. So the
+    // moment a touch becomes a swipe, the element that saw it start is
+    // told the touch was cancelled, which ends its long-press wait.
+    function cancelHeld(s, t) {
+      try {
+        var touch = new Touch({ identifier: s.id, target: s.target, clientX: t.clientX, clientY: t.clientY });
+        s.target.dispatchEvent(new TouchEvent("touchcancel", {
+          bubbles: true, composed: true, cancelable: false,
+          touches: [], targetTouches: [], changedTouches: [touch],
+        }));
+      } catch (err) {}
+    }
     window.addEventListener(
       "touchend",
       function (e) {
