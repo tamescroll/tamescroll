@@ -2503,15 +2503,18 @@ function readLevel(): Level {
   return "focused";
 }
 let obLevel: Level = "focused";
+const LV_ORDER: Level[] = ["lighter", "focused", "simplest"];
 function paintObLv(level: Level) {
   obLevel = level;
   document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = level;
-  document.querySelectorAll<HTMLButtonElement>("#ob-lv-seg .seg-opt").forEach((b) => {
-    const on = b.dataset.lv === level;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-checked", String(on));
+  const range = document.querySelector<HTMLInputElement>("#ob-lv-range")!;
+  const at = LV_ORDER.indexOf(level);
+  range.value = String(at);
+  range.style.setProperty("--fill", `${at * 50}%`);
+  range.setAttribute("aria-valuetext", level);
+  document.querySelectorAll<HTMLButtonElement>("#ob-lv-scale button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.lv === level);
   });
-  placeThumb(document.querySelector("#ob-lv-seg"));
   document.querySelector<HTMLElement>("#ob-lv-say")!.textContent = LV_SAY[level];
 }
 // Arriving shows the page busy for a moment, then folds it, so the first
@@ -2895,7 +2898,12 @@ function bindOnboarding() {
     try { localStorage.removeItem(TIME_KEY); } catch { /* nothing kept */ }
     obGoto(obNext("time"));
   });
-  document.querySelectorAll<HTMLButtonElement>("#ob-lv-seg .seg-opt").forEach((btn) => {
+  document.querySelector<HTMLInputElement>("#ob-lv-range")!.addEventListener("input", (e) => {
+    const next = LV_ORDER[Number((e.target as HTMLInputElement).value)] ?? "focused";
+    if (next !== obLevel) tick();
+    paintObLv(next);
+  });
+  document.querySelectorAll<HTMLButtonElement>("#ob-lv-scale button").forEach((btn) => {
     btn.addEventListener("click", () => {
       tick();
       paintObLv(btn.dataset.lv as Level);

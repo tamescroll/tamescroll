@@ -506,11 +506,11 @@
               <div class="demo lv" id="ob-lv" data-lv="busy">
                 <div class="demo-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>videos.example</span></div>
                 <div class="demo-feed">
-                  <div class="lv-f lv-nag"><div class="lv-nagbox">Open in the app <b>Open</b></div></div>
+                  <div class="lv-p lv-nag"><div class="lv-f"><div class="lv-nagbox">Open in the app <b>Open</b></div></div><div class="lv-g"><div><span>App banner hidden</span></div></div></div>
                   <div class="lv-search"><i></i>Search</div>
-                  <div class="lv-f lv-chips"><div class="lv-chiprow"><span class="on">All</span><span>Music</span><span>News</span><span>Live</span></div></div>
-                  <div class="lv-f lv-shorts"><div><div class="demo-label">Short videos</div><div class="demo-shorts"><span class="demo-thumb t3"></span><span class="demo-thumb t4"></span><span class="demo-thumb t1"></span><span class="demo-thumb t2"></span></div></div></div>
-                  <div class="lv-f lv-recs"><div><div class="demo-label">Recommended for you</div><div class="demo-row"><span class="demo-thumb t3"></span><span class="demo-lines"><i></i><i class="short"></i></span></div><div class="demo-row"><span class="demo-thumb t4"></span><span class="demo-lines"><i></i><i class="short"></i></span></div></div></div>
+                  <div class="lv-p lv-chips"><div class="lv-f"><div class="lv-chiprow"><span class="on">All</span><span>Music</span><span>News</span><span>Live</span></div></div><div class="lv-g"><div><span>Topics hidden</span></div></div></div>
+                  <div class="lv-p lv-shorts"><div class="lv-f"><div><div class="demo-label">Short videos</div><div class="demo-shorts"><span class="demo-thumb t3"></span><span class="demo-thumb t4"></span><span class="demo-thumb t1"></span><span class="demo-thumb t2"></span></div></div></div><div class="lv-g"><div><span>Short videos hidden</span></div></div></div>
+                  <div class="lv-p lv-recs"><div class="lv-f"><div><div class="demo-label">Recommended for you</div><div class="demo-row"><span class="demo-thumb t3"><em class="lv-prev">▶ Preview</em></span><span class="demo-lines"><i></i><i class="short"></i></span></div><div class="demo-row"><span class="demo-thumb t4"></span><span class="demo-lines"><i></i><i class="short"></i></span></div></div></div><div class="lv-g"><div><span>Recommended feed hidden</span></div></div></div>
                   <div class="demo-label">Following</div>
                   <div class="demo-row"><span class="demo-thumb t1"></span><span class="demo-lines"><i></i><i class="short"></i></span></div>
                   <div class="demo-row"><span class="demo-thumb t2"></span><span class="demo-lines"><i></i><i class="short"></i></span></div>
@@ -520,11 +520,9 @@
             </div></div>
             <p class="ob-eyebrow">Every site you add</p>
             <h1 class="display">How much do you want to see?</h1>
-            <div class="seg lv-seg" id="ob-lv-seg" role="radiogroup" aria-label="How much to see">
-              <span class="seg-thumb" aria-hidden="true"></span>
-              <button type="button" class="seg-opt" role="radio" data-lv="lighter">Lighter</button>
-              <button type="button" class="seg-opt" role="radio" data-lv="focused">Focused</button>
-              <button type="button" class="seg-opt" role="radio" data-lv="simplest">Simplest</button>
+            <div class="lv-slide">
+              <input type="range" class="time-range" id="ob-lv-range" min="0" max="2" step="1" value="1" aria-label="How much to see">
+              <div class="lv-scale" id="ob-lv-scale"><button type="button" data-lv="lighter">Lighter</button><button type="button" data-lv="focused">Focused</button><button type="button" data-lv="simplest">Simplest</button></div>
             </div>
             <p class="lede" id="ob-lv-say"></p>
             <div class="actions center col narrow-actions">
