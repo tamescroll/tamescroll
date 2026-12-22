@@ -1818,3 +1818,30 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .kept .t b { font-weight: 600; font-variant-numeric: tabular-nums; }
 #jump { margin-top: var(--s6); }
 #view-launcher .tile .dot { width: 58px; height: 58px; border-radius: 18px; font-size: 26px; }
+
+/* ---------- how much to see (issue #116, draft) ----------
+   The phone starts busy and folds to the level picked; every part that
+   goes is a .lv-f, so the fold is one rule per level. */
+.lv .lv-f { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.5s cubic-bezier(0.2, 0, 0, 1), opacity 0.35s ease; }
+.lv .lv-f > * { overflow: hidden; min-height: 0; }
+.lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts, .lv-calm),
+.lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs),
+.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips),
+.lv[data-lv="busy"] .lv-calm { grid-template-rows: 0fr; opacity: 0; }
+.lv-nagbox { display: flex; justify-content: space-between; margin-bottom: var(--s2); padding: 6px 10px; border-radius: 8px; background: #1f2a36; color: #b9c7d6; font-size: 11px; }
+.lv-nagbox b { color: #8ec5ff; }
+.lv-search { display: flex; align-items: center; gap: 6px; height: 26px; margin-bottom: var(--s2); padding: 0 10px; border-radius: 99px; background: var(--skel); color: var(--faint); font-size: 11px; transition: height 0.4s, font-size 0.4s; }
+.lv-search i { width: 9px; height: 9px; border: 1.6px solid currentColor; border-radius: 50%; }
+.lv-chiprow { display: flex; gap: 5px; margin-bottom: var(--s2); font-size: 10px; }
+.lv-chiprow span { padding: 3px 8px; border-radius: 6px; background: var(--skel); color: var(--muted); }
+.lv-chiprow span.on { background: var(--ink); color: var(--bg); }
+.lv .demo-label { transition: font-size 0.4s; }
+.lv-calm p { margin: var(--s3) 0 0; text-align: center; color: var(--faint); font-size: 11.5px; }
+.lv[data-lv="simplest"] .lv-search { height: 36px; font-size: 14px; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.lv[data-lv="simplest"] .demo-label { font-size: 13px; color: var(--muted); }
+.lv[data-lv="simplest"] .demo-lines i { height: 9px; }
+.lv[data-lv="simplest"] .lv-calm p { font-size: 13.5px; }
+.lv-stage .dev { top: 22px; }
+.lv-seg { max-width: 340px; margin: var(--s3) auto var(--s2); }
+#ob-lv-say { min-height: 3em; }
+@media (prefers-reduced-motion: reduce) { .lv .lv-f, .lv-search { transition: none; } }

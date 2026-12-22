@@ -2319,7 +2319,7 @@ document.querySelector<HTMLButtonElement>("#settings-back")!.addEventListener("c
 
 // One dot per step after the welcome.
 // No "look" step (his 2026-11-20): Night is the default, Paper stays in Settings.
-const OB_FLOW = ["time", "why", "blur", "bar", "icon"];
+const OB_FLOW = ["time", "why", "see", "blur", "bar", "icon"];
 let obDone: () => void = () => {};
 let obBound = false;
 let obReplay = false;
@@ -2361,6 +2361,7 @@ function obGoto(step: string, remember = true) {
   if (step === "welcome") playDemo(); else stopDemo();
   if (step === "time") renderObTime();
   if (step === "why") renderObWhy();
+  if (step === "see") renderObLv(true);
   if (step === "bar") {
     // Both bars are on top (Android moved back 2026-11-25); the pictures differ.
     document.querySelector<HTMLElement>(".sbb-stage")!.hidden = IOS;
@@ -2479,6 +2480,48 @@ function renderObWhy(picked = readWhy()) {
   big.classList.remove("pop");
   void big.offsetWidth;
   if (picked.length) big.classList.add("pop");
+}
+
+
+// ---- how much to see (issue #116, DRAFT) ----
+// One answer for every site, named for the screen and never for the
+// person. Focused is today's defaults, so Skip and a first Continue keep
+// exactly what ships now. The answer is kept on this phone only; turning
+// it into each site's switches waits on ZV's ruling on what each hides.
+const LV_KEY = "tamescroll.profile";
+type Level = "lighter" | "focused" | "simplest";
+const LV_SAY: Record<Level, string> = {
+  lighter: "Your feeds stay. Autoplay, previews and endless short videos go.",
+  focused: "No feeds. Search, who you follow, and what you pick.",
+  simplest: "Only what you search for or are sent, with bigger text.",
+};
+function readLevel(): Level {
+  try {
+    const v = localStorage.getItem(LV_KEY);
+    if (v === "lighter" || v === "focused" || v === "simplest") return v;
+  } catch { /* none kept */ }
+  return "focused";
+}
+let obLevel: Level = "focused";
+function paintObLv(level: Level) {
+  obLevel = level;
+  document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = level;
+  document.querySelectorAll<HTMLButtonElement>("#ob-lv-seg .seg-opt").forEach((b) => {
+    const on = b.dataset.lv === level;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  placeThumb(document.querySelector("#ob-lv-seg"));
+  document.querySelector<HTMLElement>("#ob-lv-say")!.textContent = LV_SAY[level];
+}
+// Arriving shows the page busy for a moment, then folds it, so the first
+// thing seen is what goes away.
+function renderObLv(arrive = false) {
+  const level = readLevel();
+  paintObLv(level);
+  if (!arrive) return;
+  document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = "busy";
+  soon(() => { document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = obLevel; }, 700);
 }
 
 // ---- time back ----
@@ -2851,6 +2894,16 @@ function bindOnboarding() {
   document.querySelector<HTMLButtonElement>("#ob-time-skip")!.addEventListener("click", () => {
     try { localStorage.removeItem(TIME_KEY); } catch { /* nothing kept */ }
     obGoto(obNext("time"));
+  });
+  document.querySelectorAll<HTMLButtonElement>("#ob-lv-seg .seg-opt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      tick();
+      paintObLv(btn.dataset.lv as Level);
+    });
+  });
+  document.querySelector<HTMLButtonElement>("#ob-lv-next")!.addEventListener("click", () => {
+    try { localStorage.setItem(LV_KEY, obLevel); } catch { /* fine, Focused is the default */ }
+    obGoto(obNext("see"));
   });
   document.querySelectorAll<HTMLButtonElement>("#ob-why-opts .why-opt").forEach((btn) => {
     btn.addEventListener("click", () => {
