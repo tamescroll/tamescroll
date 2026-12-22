@@ -209,34 +209,6 @@ def apply(free):
     call("PATCH", app_path(APP), {"data": {"type": "apps", "id": APP, "attributes": {"contentRightsDeclaration": L["contentRights"]}}})
     print("content rights set")
 
-    info = app_info()
-    patch("appInfos", info["id"], rels={
-        "primaryCategory": {"data": {"type": "appCategories", "id": L["primaryCategory"]}},
-        "secondaryCategory": {"data": {"type": "appCategories", "id": L["secondaryCategory"]}},
-    })
-    print("categories set")
-    for loc in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"]:
-        if loc["attributes"]["locale"] == L["locale"]:
-            patch("appInfoLocalizations", loc["id"], {"name": L["name"], "subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]})
-            print("name, subtitle, privacy URL set")
-
-    info_id = info["id"]
-    age = call("GET", f"/v1/appInfos/{info_id}/ageRatingDeclaration")["data"]
-    # Every question gets an explicit answer: the browser's own answers
-    # from listing.json, every other level NONE and every yes/no false.
-    attrs = {}
-    for k, val in age["attributes"].items():
-        if k in AGE_SKIP:
-            continue
-        if k in L["ageRating"]:
-            attrs[k] = L["ageRating"][k]
-        elif isinstance(val, bool):
-            attrs[k] = False
-        elif val is None or val in AGE_LEVELS:
-            attrs[k] = "NONE"
-    patch_dropping("ageRatingDeclarations", age["id"], attrs)
-    print(f"age rating set: {call('GET', f'/v1/appInfos/{info_id}/ageRatingDeclaration')['data']['attributes']}")
-
     v, _ = editable_version()
     if not v:
         v = call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions", "attributes": {"platform": "IOS", "versionString": L["build"]["version"]},
@@ -244,6 +216,43 @@ def apply(free):
         print(f"version {L['build']['version']} created")
     # A build can only be attached to the version with its own number.
     patch("appStoreVersions", v["id"], {"versionString": L["build"]["version"], "copyright": L["copyright"], "releaseType": L["releaseType"]})
+
+
+    # App info (name, categories, age rating) can only change while an
+    # editable copy exists; a new version makes one. On a live-only
+    # app info the values already on sale stay as they are.
+    info = app_info()
+    live = ("READY_FOR_DISTRIBUTION", "READY_FOR_SALE")
+    if info["attributes"].get("state") in live or info["attributes"].get("appStoreState") in live:
+        print("app info is live and not editable: name, categories and age rating left as on sale")
+    else:
+        patch("appInfos", info["id"], rels={
+            "primaryCategory": {"data": {"type": "appCategories", "id": L["primaryCategory"]}},
+            "secondaryCategory": {"data": {"type": "appCategories", "id": L["secondaryCategory"]}},
+        })
+        print("categories set")
+        for loc in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"]:
+            if loc["attributes"]["locale"] == L["locale"]:
+                patch("appInfoLocalizations", loc["id"], {"name": L["name"], "subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]})
+                print("name, subtitle, privacy URL set")
+
+        info_id = info["id"]
+        age = call("GET", f"/v1/appInfos/{info_id}/ageRatingDeclaration")["data"]
+        # Every question gets an explicit answer: the browser's own answers
+        # from listing.json, every other level NONE and every yes/no false.
+        attrs = {}
+        for k, val in age["attributes"].items():
+            if k in AGE_SKIP:
+                continue
+            if k in L["ageRating"]:
+                attrs[k] = L["ageRating"][k]
+            elif isinstance(val, bool):
+                attrs[k] = False
+            elif val is None or val in AGE_LEVELS:
+                attrs[k] = "NONE"
+        patch_dropping("ageRatingDeclarations", age["id"], attrs)
+        print(f"age rating set: {call('GET', f'/v1/appInfos/{info_id}/ageRatingDeclaration')['data']['attributes']}")
+
 
     locs = call("GET", f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]
     loc = next((x for x in locs if x["attributes"]["locale"] == L["locale"]), None)
