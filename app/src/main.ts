@@ -253,6 +253,7 @@ document.querySelector<HTMLButtonElement>("#ios-home-added")!.addEventListener("
   card.querySelector<HTMLElement>(".row-sub")!.textContent = "Done. Tap it any time to open YouTube here.";
 });
 document.querySelector<HTMLButtonElement>("#ios-home-show")!.addEventListener("click", () => {
+  settingsReturn = toLauncher;
   siteHere.textContent = "";
   showView("settings");
   showPane("bringback");
@@ -1793,13 +1794,30 @@ document.querySelector<HTMLButtonElement>("#library-back")!.addEventListener("cl
 // System Back on Android (MainActivity asks before backgrounding the app):
 // the menu sheet closes first, then Bookmarks and history goes where its
 // own Back button would. Everything else is left to MainActivity.
+// The phone's Back key on these screens (Android, MainActivity.kt). It
+// goes one step back, to the page the user came from (#114, his
+// 2026-12-22: "it should open the previous page"). Only home is left
+// unclaimed, so Back there leaves the app as before.
 (window as unknown as { __tsBack?: () => boolean }).__tsBack = () => {
   if (!menuSheet.hidden) {
     menuSheet.hidden = true;
     return true;
   }
+  if (tipAt >= 0) {
+    if (tipAt > 0) prevTip(); else endCoach();
+    return true;
+  }
+  if (!views.onboard.hidden) return onboardBack();
   if (!views.library.hidden) {
     libraryReturn();
+    return true;
+  }
+  if (!views.links.hidden) {
+    linksReturn();
+    return true;
+  }
+  if (!views.settings.hidden) {
+    settingsReturn();
     return true;
   }
   return false;
@@ -2252,9 +2270,15 @@ document.querySelectorAll<HTMLButtonElement>(".nav-item").forEach((btn) => {
   btn.addEventListener("click", () => showPane(btn.dataset.pane as (typeof PANES)[number]));
 });
 
+// Where Settings' back arrow and the phone's Back go: home, or the site
+// whose menu opened it (#114).
+const toLauncher = () => showView("launcher");
+let settingsReturn: () => void = toLauncher;
+
 // Settings opens from the menu (#73); the new tab page has no gear of
 // its own, as in the mockup.
-function openSettings() {
+function openSettings(returnTo: () => void = toLauncher) {
+  settingsReturn = returnTo;
   siteHere.textContent = "";
   showView("settings");
   showPane("bringback");
@@ -2297,9 +2321,7 @@ const setupWatch = new MutationObserver(syncSetupBlock);
 );
 syncSetupBlock();
 
-document.querySelector<HTMLButtonElement>("#settings-back")!.addEventListener("click", () => {
-  showView("launcher");
-});
+document.querySelector<HTMLButtonElement>("#settings-back")!.addEventListener("click", () => settingsReturn());
 
 // ---------- onboarding (redone 2026-11-17) ----------
 // His 2026-11-17: "the flow feels unnatural of the tutorial, like redo it
@@ -2333,6 +2355,24 @@ function runOnboarding(done: () => void, replay = false) {
   showView("onboard");
   bindOnboarding();
   obGoto("welcome", false);
+}
+
+// One tour step back. A replayed tour at its first step goes back to
+// Settings, About, where it was started; a first run's welcome has nowhere
+// to go, so the phone's Back leaves the app (#114).
+function onboardBack(): boolean {
+  const prev = obTrail.pop();
+  if (prev) {
+    obGoto(prev, false);
+    return true;
+  }
+  if (obReplay) {
+    stopDemo();
+    openSettings();
+    showPane("about");
+    return true;
+  }
+  return false;
 }
 
 function obNext(from: string) {
@@ -2827,8 +2867,7 @@ function bindOnboarding() {
   obBound = true;
 
   document.querySelector<HTMLButtonElement>("#ob-back")!.addEventListener("click", () => {
-    const prev = obTrail.pop();
-    if (prev) obGoto(prev, false);
+    onboardBack();
   });
   document.querySelector<HTMLButtonElement>("#ob-start")!.addEventListener("click", () => obGoto(OB_FLOW[0]));
 
@@ -3028,7 +3067,8 @@ function platformForPage(page: string): Platform | undefined {
   });
 }
 
-async function openSiteSettings(page: string) {
+async function openSiteSettings(page: string, returnTo: () => void = toLauncher) {
+  settingsReturn = returnTo;
   showView("settings");
   showPane("bringback");
   await bringBackReady;
@@ -3192,9 +3232,10 @@ async function start() {
           // Opened from a site's menu: Back returns to that page.
           openLibrary(bar.page === "history" ? "history" : "bookmarks", () => history.back());
         } else if (bar.kind === "view") {
-          openSettings();
+          // Opened from a site's menu: Back returns to that page.
+          openSettings(() => history.back());
         } else {
-          void openSiteSettings(bar.page);
+          void openSiteSettings(bar.page, () => history.back());
         }
       }
     }
