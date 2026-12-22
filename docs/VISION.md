@@ -56,7 +56,8 @@ The user installs ONE thing. Nothing else. Ever.
 
 ## Non-negotiables (from the owner, stable across the whole project)
 
-Free + open source forever (MPL-2.0 / CC0). Block-only — never modify,
+Open source (MPL-2.0 / CC0). Free to download -- never promise "free
+forever" (owner, 2026-12-14/22: paid features may come later). Block-only — never modify,
 repackage or impersonate platform apps, never unlock paid features.
 Instant core, AI never in the critical path. No nags, ours or theirs.
 Must not look or feel like a parental-control app. Harm reduction, not
