@@ -28,8 +28,8 @@ D = (372, 960, 1280, 20, 50) if IPAD else (318, 318, 691, 9, 54)
 SLIDES = [
     ("2-home.png", "A calm browser · Free · Open source", "The web,<br>without the feeds.",
      "The sites you already use, minus the parts built to keep you scrolling."),
-    ("7-site.png", "You decide", "Every feed<br>starts hidden.",
-     "One plain switch for each part of a page. Bring back only what you want."),
+    ("8-blur.png", "Pictures", "Blur what you’d<br>rather not see.",
+     "Optional and off until you choose. Each picture is checked on your " + ("iPad" if IPAD else "iPhone") + ", never sent."),
     ("5-bar.png", "Any site", "One bar<br>on every site.",
      "Home, the address and that site's settings. It folds away as you scroll."),
     ("3-time.png", "Your time", "Years back,<br>not minutes.",

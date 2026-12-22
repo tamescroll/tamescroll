@@ -183,6 +183,12 @@ def main():
             p.click(f"#ob-{step}-next")
             p.wait_for_timeout(600)
         save("5-bar.png", p)
+        # 8. Blur: the tour's own step, women chosen.
+        p.evaluate("document.querySelectorAll('.ob-step').forEach(e => e.hidden = e.dataset.step !== 'blur')")
+        p.wait_for_timeout(400)
+        p.click("[data-who=women]")
+        p.wait_for_timeout(700)
+        save("8-blur.png", p)
         ctx.close()
 
         # 6. Settings: what each site hides.
