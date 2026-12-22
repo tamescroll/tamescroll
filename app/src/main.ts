@@ -2524,7 +2524,7 @@ function renderObLv(arrive = false) {
   paintObLv(level);
   if (!arrive) return;
   document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = "busy";
-  soon(() => { document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = obLevel; }, 700);
+  soon(() => { document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = obLevel; }, 1300);
 }
 
 // ---- time back ----
