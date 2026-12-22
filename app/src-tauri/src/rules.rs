@@ -287,8 +287,19 @@ pub struct Surface {
 /// than per-file because the marker convention is the same everywhere.
 /// None has a toggle of its own: nags never come back, and `ads` and
 /// `promoted` follow the per-platform ads switch (lib.rs ADS_SURFACE).
+///
+/// `shorts` joined 2026-12-14 (ZV, on tester feedback that Shorts "show
+/// trash things"): signed out, the Shorts feed a switch brought back is
+/// random viral video, which is a legal and a young-user problem. Shorts
+/// are hidden everywhere with no way back; a Short opened from a link
+/// still plays, alone, with the swipe to the next one locked
+/// (kid-controls.js, gaze shorts-redirect.mjs).
+///
+/// `home_signed_out` (ZV 2026-12-14): the Home feed switch brings back a
+/// feed only for a signed-in visitor; signed out these rules keep it
+/// hidden, scoped on the data-ts-signed-in attribute the gaze bundle sets.
 fn is_always_on(id: &str) -> bool {
-    matches!(id, "ads" | "mobile_nags" | "promoted")
+    matches!(id, "ads" | "mobile_nags" | "promoted" | "shorts" | "home_signed_out")
 }
 
 /// Surfaces that ship SHOWN. Owner, 2026-08-27, looking at a watch page
@@ -579,7 +590,10 @@ mod preview_surface_tests {
             .collect();
         assert_eq!(
             sels,
-            vec!["m.youtube.com##ytm-browse ytm-feed-filter-chip-bar-renderer".to_string()],
+            vec![
+                "m.youtube.com##html:not([data-ts-page=\"feed\"]):not([data-ts-page=\"channel\"]):not([data-ts-page=\"other\"]) ytm-browse ytm-feed-filter-chip-bar-renderer"
+                    .to_string(),
+            ],
             "only the measured mobile selector belongs here"
         );
         // Scoped to the browse page: search has its own chip bar and this

@@ -1506,16 +1506,16 @@ pub(crate) fn canonical_link_url(platform: &str, u: tauri::Url) -> tauri::Url {
         return u;
     }
     let host = u.host_str().unwrap_or("").to_ascii_lowercase();
-    // A SHORT IS A VIDEO (owner 2026-09-05): /shorts/<id> on any youtube
-    // host lands on the watch page, never the swipe feed. In-page routes
-    // are handled by the gaze bundle (shorts-redirect.mjs); this is the
-    // door for links that arrive from outside.
+    // A Short link is NOT rewritten to /watch any more (2026-12-13):
+    // YouTube now answers /watch?v=<shortId> with a server redirect back
+    // to /shorts/<id> for visitors in its rollout, so the rewrite became
+    // an extra hop or a loop. The Short opens at its own address and the
+    // gaze bundle and kid-controls.js keep it to that one Short.
     let path = u.path();
-    let is_short = host.ends_with("youtube.com") && path.starts_with("/shorts/");
-    if host != "youtu.be" && !is_short {
+    if host != "youtu.be" {
         return u;
     }
-    let id = if is_short { path.trim_start_matches("/shorts/") } else { path.trim_start_matches('/') };
+    let id = path.trim_start_matches('/');
     let id = id.split('/').next().unwrap_or("");
     let ok = !id.is_empty()
         && id.len() <= 32
@@ -3189,14 +3189,15 @@ mod tests {
             canonical_link_url("youtube", u("https://youtu.be/")).as_str(),
             "https://youtu.be/"
         );
-        // A short is a video: the watch page, not the swipe feed.
+        // A Short keeps its own address: /watch?v=<shortId> is redirected
+        // back to /shorts/ by YouTube now, so rewriting it only adds a hop.
         assert_eq!(
             canonical_link_url("youtube", u("https://www.youtube.com/shorts/jNQXAC9IVRw")).as_str(),
-            "https://m.youtube.com/watch?v=jNQXAC9IVRw"
+            "https://www.youtube.com/shorts/jNQXAC9IVRw"
         );
         assert_eq!(
             canonical_link_url("youtube", u("https://m.youtube.com/shorts/abc_-9?feature=share")).as_str(),
-            "https://m.youtube.com/watch?v=abc_-9&feature=share"
+            "https://m.youtube.com/shorts/abc_-9?feature=share"
         );
         assert_eq!(
             canonical_link_url("youtube", u("https://www.youtube.com/shorts/")).as_str(),
@@ -3653,14 +3654,15 @@ mod tests {
         // The current bring-back prefs must reach the payload: a shown
         // surface's selectors disappear from it. Held for YouTube: a list
         // held for another platform never dresses a YouTube page (#50).
+        // (Was Shorts; Shorts have had no switch since 2026-12-14.)
         set_shown_platform("youtube");
-        set_shown_state(vec!["shorts".into()]);
+        set_shown_state(vec!["home_chips".into()]);
         let js_shown = page_load_rules_script("https://www.youtube.com/").expect("rules");
         // The what's-hidden count (#76) after it names every surface's
         // selectors as data, shown ones included; the CSS is what counts.
         let js_shown = js_shown.split("globalThis.__TS_PAGE_CFG__").next().unwrap();
         assert!(
-            !js_shown.contains("ytd-reel-shelf-renderer"),
+            !js_shown.contains("ytm-feed-filter-chip-bar-renderer"),
             "shown surface must not be hidden by the page-load payload"
         );
         set_shown_state(Vec::new());
@@ -3899,19 +3901,30 @@ mod tests {
             "home selectors should be present by default"
         );
 
-        let shorts_shown = page_css(
+        assert!(
+            default_css.contains("ytm-feed-filter-chip-bar-renderer"),
+            "chips selectors should be present by default"
+        );
+
+        // (Was Shorts; Shorts have had no switch since 2026-12-14, so
+        // naming them changes nothing -- see shorts_have_no_switch...)
+        let chips_shown = page_css(
             "https://www.youtube.com/",
             "youtube",
             false,
-            &["shorts".to_string()],
+            &["home_chips".to_string()],
         );
         assert!(
-            !shorts_shown.contains("ytd-reel-shelf-renderer"),
-            "shorts selectors must be absent once shorts is shown"
+            !chips_shown.contains("ytm-feed-filter-chip-bar-renderer"),
+            "chips selectors must be absent once chips are shown"
         );
         assert!(
-            shorts_shown.contains("ytd-rich-grid-renderer"),
-            "home selectors must remain when only shorts is shown"
+            chips_shown.contains("ytd-rich-grid-renderer"),
+            "home selectors must remain when only chips are shown"
+        );
+        assert!(
+            chips_shown.contains("ytd-reel-shelf-renderer"),
+            "shorts selectors stay"
         );
     }
 
@@ -3949,13 +3962,9 @@ mod tests {
                 "home",
                 r#"ytd-browse[page-subtype="home"] ytd-rich-grid-renderer"#,
                 // Scoped on the page attribute since 2026-09-05: the same
-                // grid is the Subscriptions feed and the channel page.
-                r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]) ytm-browse ytm-rich-grid-renderer"#,
-            ),
-            (
-                "shorts",
-                "ytd-reel-shelf-renderer",
-                "ytm-pivot-bar-item-renderer:has(> .pivot-shorts)",
+                // grid is the Subscriptions feed and the channel page; and
+                // since 2026-12-13 skips "other" (/playlist pages) too.
+                r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer"#,
             ),
             (
                 "watch_recs",
@@ -3988,6 +3997,42 @@ mod tests {
     /// have no switch. (Ads used to be pinned the same way; since #23
     /// they follow the per-platform ads switch -- see
     /// ads_switch_shows_ad_surfaces_and_keeps_the_rest_hidden.)
+    #[test]
+    fn shorts_have_no_switch_and_stay_hidden_when_named() {
+        // ZV 2026-12-14: the Shorts switch is gone. An old saved "shown"
+        // list that still names it must not bring them back.
+        assert!(
+            !surfaces("youtube".to_string()).iter().any(|s| s.id == "shorts"),
+            "Shorts must not be offered as a switch"
+        );
+        let css = page_css("https://m.youtube.com/", "youtube", false, &["shorts".to_string()]);
+        assert!(
+            css.contains("ytm-pivot-bar-item-renderer:has(> .pivot-shorts) { display: none !important; }"),
+            "the Shorts tab stays hidden with shorts in the shown list"
+        );
+    }
+
+    #[test]
+    fn home_feed_switch_on_still_hides_the_signed_out_feed() {
+        // ZV 2026-12-14 chose: the Home feed comes back only when signed
+        // in. The rules were WITHDRAWN over the air on 2026-12-20 (his
+        // signed-in home went blank); until they return, the switch alone
+        // decides and home_signed_out is still not a switch of its own.
+        let on = page_css("https://m.youtube.com/", "youtube", false, &["home".to_string()]);
+        assert!(
+            !on.contains("ytm-browse ytm-rich-grid-renderer { display: none"),
+            "with the Home feed switch on, nothing hides the home grid"
+        );
+        assert!(
+            !surfaces("youtube".to_string()).iter().any(|s| s.id == "home_signed_out"),
+            "it is not a switch of its own"
+        );
+        assert!(
+            surfaces("youtube".to_string()).iter().any(|s| s.id == "home"),
+            "the Home feed switch itself stays"
+        );
+    }
+
     #[test]
     fn always_on_nag_surface_cannot_be_shown() {
         let nag = rules::platform_surfaces("youtube")

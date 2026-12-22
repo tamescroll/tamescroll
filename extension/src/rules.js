@@ -7,7 +7,7 @@
 
 /** Ad, promo and nag surfaces: no toggle of their own (rules.rs is_always_on). */
 export function isAlwaysOn(id) {
-  return id === 'ads' || id === 'mobile_nags' || id === 'promoted';
+  return id === 'ads' || id === 'mobile_nags' || id === 'promoted' || id === 'home_signed_out';
 }
 
 /** Surfaces that ship SHOWN (rules.rs is_default_shown). */
