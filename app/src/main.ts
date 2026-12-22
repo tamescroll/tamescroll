@@ -1845,17 +1845,25 @@ function addMatchBox(platforms: Platform[]): HTMLElement {
   input.addEventListener("input", () => {
     result.textContent = "";
     const chosen = readChosen() ?? [];
+    // What is already a TILE, not what is "chosen": the two drift apart
+    // (2026-12-13 audit: Skip on a fresh install, then open YouTube from
+    // the address box, and YouTube was chosen with no tile and could
+    // never be added). The tiles are the pinned favourites.
+    const onTiles = readLibrary()
+      .bookmarks.filter((b) => b.pin)
+      .map((b) => platformForPage(b.u)?.id)
+      .filter((id): id is string => !!id);
     const q = input.value;
     // A tamed site's own address adds that site, not a bare tile.
     const site = siteFromInput(q);
     const tamed = site ? platformForPage(site.url) : undefined;
     const matches = tamed
-      ? chosen.includes(tamed.id) ? [] : [tamed]
-      : matchPlatforms(platforms, q, chosen);
+      ? onTiles.includes(tamed.id) ? [] : [tamed]
+      : matchPlatforms(platforms, q, onTiles);
     if (matches.length) {
       result.append(
         matchRow(matches[0], tamed ? matches[0].name : q, () => {
-          writeChosen([...chosen, matches[0].id]);
+          if (!chosen.includes(matches[0].id)) writeChosen([...chosen, matches[0].id]);
           addFavourite(matches[0].url, matches[0].name);
           refreshAll();
         })
@@ -2972,7 +2980,15 @@ function refreshAll() {
   renderGreeting();
   renderManage(allPlatforms);
   renderLinksCard();
-  bringBackReady = renderBringBack(allPlatforms.filter((p) => p.ready && chosen.includes(p.id)));
+  // Every ready site, the ones in use first (2026-12-13 audit: after
+  // Skip on a fresh install, Settings listed no YouTube until it had been
+  // opened once, yet a YouTube link from WhatsApp already opens here and
+  // wears its switches).
+  const ready = allPlatforms.filter((p) => p.ready);
+  bringBackReady = renderBringBack([
+    ...ready.filter((p) => chosen.includes(p.id)),
+    ...ready.filter((p) => !chosen.includes(p.id)),
+  ]);
 }
 
 // THE TOP BAR INSIDE A SITE (his 2026-10-27, #33). MainActivity draws it

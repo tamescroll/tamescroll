@@ -10,7 +10,7 @@ import { rulesText } from './ota.js';
 import { parseKill, effectivePrefs } from './kill.js';
 import { livePrefs } from './break.js';
 import { BUNDLED, ENGINE } from './bundled.js';
-import { pageKind } from '../../app/gaze/src/diag-report.mjs';
+import { pageKind, youtubeSignedIn } from '../../app/gaze/src/diag-report.mjs';
 
 const site = siteForHost(location.hostname);
 const STYLE_ID = 'tamescroll-style';
@@ -120,6 +120,13 @@ if (site) {
   // init-entry.js; same helper, same values).
   let lastKind = null;
   const syncKind = () => {
+    if (site.id === 'youtube') {
+      // home_signed_out (rules/youtube.txt) scopes on this; same helper as the app.
+      const v = youtubeSignedIn(document.cookie) ? '1' : '0';
+      if (document.documentElement.getAttribute('data-ts-signed-in') !== v) {
+        document.documentElement.setAttribute('data-ts-signed-in', v);
+      }
+    }
     const k = pageKind(site.id, location.pathname);
     if (k === lastKind) return;
     lastKind = k;

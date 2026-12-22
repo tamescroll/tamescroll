@@ -107,8 +107,8 @@ import {
 } from './region-blur.mjs';
 import * as videoRegion from './video-region.mjs';
 import { createTextMatcher } from './text-signals.mjs';
-import { buildReport, reportViolations, platformOf, pageKind, imgDiagRead } from './diag-report.mjs';
-import { shortsExitFor, reelPlayerExit, REEL_PLAYER_SELECTOR } from './shorts-redirect.mjs';
+import { buildReport, reportViolations, platformOf, pageKind, imgDiagRead, youtubeSignedIn } from './diag-report.mjs';
+import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR } from './shorts-redirect.mjs';
 import { planForMode, rotateBudget } from './pipeline-plan.mjs';
 import { createWorkerClient } from './worker-client.mjs';
 import { createNativeImageEngine } from './native-images.mjs';
@@ -180,24 +180,43 @@ if (
     //      swipe feed never mounts and Back returns to where he was;
     //   3. the tick catches everything else (a server redirect, a
     //      navigation the first two never saw).
+    // ONE SHORT, NO FEED (2026-12-13; was "a Short is a video", which
+    // YouTube now refuses with a server redirect -- see shorts-redirect.mjs).
+    // A Short plays in YouTube's own player, ALONE:
+    //   - the bare /shorts feed still goes home;
+    //   - `soloId` is the one Short this page may show, set on a hard
+    //     load at /shorts/<id> and whenever the router opens a Short from
+    //     a page that is not one;
+    //   - the click hook, the history hook and the tick send any step to
+    //     ANOTHER Short back to soloId;
+    //   - the swipe, wheel and arrow keys that move the carousel are
+    //     swallowed in kid-controls.js, always (ZV 2026-12-14: no Shorts
+    //     switch, a Short from a link plays alone).
+    var soloId = tsPagePlatform === 'youtube' ? shortIdOf(location.pathname) : null;
     var shortsToWatch = function () {
       if (tsPagePlatform !== 'youtube') return false;
-      var w = shortsExitFor(location.pathname + location.search, location.href);
-      if (!w) return false;
+      var here = shortIdOf(location.pathname);
+      var w = shortsSoloExitFor(location.pathname + location.search, location.href,
+        soloId);
+      if (!w) {
+        if (here && !soloId) soloId = here;
+        if (!here) soloId = null;
+        return false;
+      }
       location.replace(w);
       return true;
     };
     // 4. the player itself: a visible swipe player at an address none of
-    //    the doors recognised still leaves (watch pages never hold one).
+    //    the doors recognised still leaves (a Short's own page is allowed).
     var reelToWatch = function () {
       if (tsPagePlatform !== 'youtube' || /^\/watch/.test(location.pathname)) return false;
+      if (shortIdOf(location.pathname)) return false;
       var els = document.querySelectorAll(REEL_PLAYER_SELECTOR);
       for (var i = 0; i < els.length; i++) {
         var r = els[i].getBoundingClientRect();
         if (r.width > 40 && r.height > 40) {
-          var exit = reelPlayerExit(location.pathname, location.search);
-          if (exit !== location.pathname + location.search) {
-            location.replace(exit);
+          if (location.pathname !== '/') {
+            location.replace('/');
             return true;
           }
           // Already home and it is still here: no reload loop, just
@@ -213,23 +232,31 @@ if (
       document.addEventListener('click', function (ev) {
         var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
         if (!a) return;
-        var w = shortsExitFor(a.getAttribute('href'), location.href);
+        var w = shortsSoloExitFor(a.getAttribute('href'), location.href,
+          shortIdOf(location.pathname) ? soloId : null);
         if (!w) return;
         ev.preventDefault();
         ev.stopPropagation();
-        location.assign(w);
+        if (w !== location.pathname) location.assign(w);
       }, true);
       ['pushState', 'replaceState'].forEach(function (name) {
         var orig = history[name];
         if (typeof orig !== 'function' || orig.__tsShorts) return;
         var hooked = function (state, title, url) {
           if (url != null) {
-            var w = shortsExitFor(url, location.href);
+            var onShort = !!shortIdOf(location.pathname);
+            var w = shortsSoloExitFor(url, location.href, onShort ? soloId : null);
             if (w) {
+              // Already on the allowed Short: drop the step to the next one.
+              if (w === location.pathname) return;
               if (name === 'pushState') location.assign(w);
               else location.replace(w);
               return;
             }
+            try {
+              var target = shortIdOf(new URL(String(url), location.href).pathname);
+              if (target && !onShort) soloId = target;
+            } catch (e) {}
           }
           return orig.apply(this, arguments);
         };
@@ -237,7 +264,33 @@ if (
         try { history[name] = hooked; } catch (e) {}
       });
     }
+    // The "Get the best experience" popup is a MODAL <dialog> (its one
+    // action is an intent:// link into the YouTube app). The rule in
+    // youtube.txt hides it; a hidden modal can still keep the page inert,
+    // so close it as well.
+    var closeAppNag = function () {
+      if (tsPagePlatform !== 'youtube') return;
+      try {
+        var ds = document.querySelectorAll('dialog[open]');
+        for (var i = 0; i < ds.length; i++) {
+          if (ds[i].querySelector('a[href^="intent:"]') && typeof ds[i].close === 'function') ds[i].close();
+        }
+      } catch (e) {}
+    };
+    // data-ts-signed-in: the always-on "home_signed_out" rules in
+    // youtube.txt hide the home feed for a signed-out visitor even with
+    // the Home feed switch on. Rules fail open: only a page marked "0" is hidden.
+    var tsSignedLast = null;
+    var syncSignedIn = function () {
+      if (tsPagePlatform !== 'youtube') return;
+      var v = youtubeSignedIn(document.cookie) ? '1' : '0';
+      if (v === tsSignedLast) return;
+      tsSignedLast = v;
+      document.documentElement.setAttribute('data-ts-signed-in', v);
+    };
     var syncTsPage = function () {
+      closeAppNag();
+      syncSignedIn();
       if (shortsToWatch() || reelToWatch()) return;
       var k = pageKind(tsPagePlatform, location.pathname);
       if (k === tsPageLast) return;

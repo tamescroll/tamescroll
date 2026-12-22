@@ -60,7 +60,7 @@ export function shortsExitFor(url, base) {
 // players' own tags (the same list kid-controls.js keys its touch lock
 // on); a hidden or zero-size one is a template, not a player.
 export var REEL_PLAYER_SELECTOR =
-  'ytm-reel-player-renderer, ytm-shorts-player, ytm-reel-watch, .reel-player';
+  'ytm-reel-player-renderer, ytm-shorts-player, ytm-reel-watch, .reel-player, shorts-carousel';
 
 /** Where to go when a visible swipe player is on screen at `pathname`. */
 export function reelPlayerExit(pathname, search) {
@@ -71,3 +71,47 @@ export function reelPlayerExit(pathname, search) {
   // does, there is no video to name, so home.
   return '/';
 }
+
+// ONE SHORT, NO FEED (2026-12-13). YouTube now answers /watch?v=<shortId>
+// with a SERVER redirect (HTTP 303) back to /shorts/<id> for visitors in
+// its rollout, and the app's visitor is in it: the /shorts -> /watch
+// rewrite above bounced ~90 loads in 20s and every Short showed black,
+// then "No connection" (emulator audit, 3 ids x 13 /watch variants, 3 of
+// 3 redirected; /embed/<id> as a page redirects too). So in the APP a
+// Short now plays in YouTube's own Shorts player, alone: init-entry locks
+// the swipe that moves the carousel, and these helpers keep the router
+// from stepping to another Short. The extension still uses shortsExitFor.
+
+/** The video id of a /shorts/<id> path, or null. */
+export function shortIdOf(pathname) {
+  var m = /^\/shorts\/([A-Za-z0-9_-]{6,})\/?$/.exec(String(pathname || ''));
+  return m ? m[1] : null;
+}
+
+/**
+ * Where a navigation to `url` must go instead, or null to let it through,
+ * when Shorts play alone. `allowedId` is the one Short this page may show
+ * (null when none is open). The bare feed goes home; opening a Short from
+ * anywhere that is not a Short is allowed; stepping from one Short to
+ * ANOTHER (the feed advancing) goes back to the allowed one.
+ */
+export function shortsSoloExitFor(url, base, allowedId) {
+  var u;
+  try {
+    u = new URL(String(url == null ? '' : url), base || 'https://m.youtube.com/');
+  } catch (e) {
+    return null;
+  }
+  if (!/(^|\.)youtube\.com$/.test(u.hostname)) return null;
+  if (isShortsFeedPath(u.pathname)) return '/';
+  var id = shortIdOf(u.pathname);
+  if (!id || !allowedId || id === allowedId) return null;
+  return '/shorts/' + allowedId;
+}
+
+// Today's Shorts player (emulator DOM, 2026-12-13): body.page-shorts >
+// ... > shorts-carousel > #carousel-scrollable-wrapper > #carousel-items
+// (slots moved by transform) > #shorts-moveable-container > shorts-video.
+// The older tags stay listed in case a rollout brings them back.
+export var SHORTS_CAROUSEL_SELECTOR =
+  'shorts-carousel, #carousel-scrollable-wrapper, #carousel-items, #shorts-moveable-container';
