@@ -1861,4 +1861,11 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv-scale button { min-height: 36px; padding: 0 2px; font-size: var(--t-md); color: var(--faint); }
 .lv-scale button.on { color: var(--ink); font-weight: 600; }
 #ob-lv-say { min-height: 3em; }
+.lv-t { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
+.lv-t b { font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: font-size 0.4s; }
+.lv-t small { font-size: 9.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: font-size 0.4s; }
+.lv[data-lv="simplest"] .lv-t b { font-size: 13.5px; white-space: normal; }
+.lv[data-lv="simplest"] .lv-t small { font-size: 11px; }
+.lv-views { position: absolute; left: 4px; bottom: 3px; color: #fff; font-size: 9px; font-style: normal; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.lv-g span { font-size: 11px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .lv .lv-f, .lv .lv-g, .lv-search { transition: none; } }
