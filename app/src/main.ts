@@ -2396,7 +2396,7 @@ function obGoto(step: string, remember = true) {
   if (step === "welcome") playDemo(); else stopDemo();
   if (step === "time") renderObTime();
   if (step === "why") renderObWhy();
-  if (step === "see") renderObLv(true);
+  if (step === "see") renderObLv(true); else stopLvCycle();
   if (step === "bar") {
     // Both bars are on top (Android moved back 2026-11-25); the pictures differ.
     document.querySelector<HTMLElement>(".sbb-stage")!.hidden = IOS;
@@ -2610,14 +2610,42 @@ function paintObLv(level: Level) {
   });
   document.querySelector<HTMLElement>("#ob-lv-say")!.textContent = LV_SAY[level];
 }
-// Arriving shows the page busy for a moment, then folds it, so the first
-// thing seen is what goes away.
+// The phone takes turns: the home page, then someone searching. Each
+// scene arrives busy and folds to the level picked, so the first thing
+// seen is what goes away, on home and in search alike.
+const LV_QUERY = "bread at home";
+let lvTimers: number[] = [];
+function stopLvCycle() {
+  lvTimers.forEach((t) => window.clearTimeout(t));
+  lvTimers = [];
+}
+function lvLater(fn: () => void, ms: number) {
+  lvTimers.push(window.setTimeout(fn, ms));
+}
+function lvScene(view: "home" | "find") {
+  const lv = document.querySelector<HTMLElement>("#ob-lv")!;
+  const q = document.querySelector<HTMLElement>("#ob-lv-q")!;
+  lv.dataset.view = view;
+  if (REDUCED_MOTION) {
+    q.textContent = LV_QUERY;
+    lv.dataset.lv = obLevel;
+    return;
+  }
+  lv.dataset.lv = "busy";
+  if (view === "find") {
+    q.textContent = "";
+    [...LV_QUERY].forEach((_, i) => lvLater(() => { q.textContent = LV_QUERY.slice(0, i + 1); }, 90 * (i + 1)));
+  }
+  const settle = view === "find" ? 90 * LV_QUERY.length + 900 : 1300;
+  lvLater(() => { lv.dataset.lv = obLevel; }, settle);
+  lvLater(() => lvScene(view === "home" ? "find" : "home"), settle + 4200);
+}
 function renderObLv(arrive = false) {
   const level = readLevel();
   paintObLv(level);
   if (!arrive) return;
-  document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = "busy";
-  soon(() => { document.querySelector<HTMLElement>("#ob-lv")!.dataset.lv = obLevel; }, 1300);
+  stopLvCycle();
+  lvScene("home");
 }
 
 // ---- time back ----
