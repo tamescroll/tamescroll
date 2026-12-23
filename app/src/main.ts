@@ -2603,7 +2603,7 @@ function paintObLv(level: Level) {
   const range = document.querySelector<HTMLInputElement>("#ob-lv-range")!;
   const at = LV_ORDER.indexOf(level);
   range.value = String(at);
-  range.style.setProperty("--fill", `${at * 50}%`);
+  document.querySelector<HTMLElement>("#ob-lv-slide")!.style.setProperty("--at", `${at * 50}%`);
   range.setAttribute("aria-valuetext", level);
   document.querySelectorAll<HTMLButtonElement>("#ob-lv-scale button").forEach((b) => {
     b.classList.toggle("on", b.dataset.lv === level);
