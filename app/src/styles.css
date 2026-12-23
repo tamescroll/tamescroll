@@ -1848,7 +1848,7 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv .demo-thumb { width: 64px; height: 38px; }
 .lv .demo-shorts .demo-thumb { height: 58px; }
 .lv-calm p { margin: var(--s2) 0 0; text-align: center; color: var(--faint); font-size: 11.5px; }
-.lv-stage { height: clamp(260px, 52vh, 470px); }
+.lv-stage { height: clamp(240px, 46vh, 440px); }
 .lv-stage .dev { top: 18px; width: min(70%, 280px); }
 .lv-stage::after { height: 18%; }
 .lv-slide { max-width: 340px; margin: var(--s3) auto var(--s2); }
@@ -1882,3 +1882,27 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv-sug li { padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lv-sug b { color: #e0b84c; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .lv[data-view] .lv-home, .lv[data-view] .lv-find { animation: none; } .lv-typed u { animation: none; } }
+
+/* one colour per level (ZV 2026-12-23: "color them"): the slider, its
+   names and the phone's "hidden" tags all wear the level picked */
+#view-onboard { --lv-lighter: #d9a441; --lv-focused: #86a893; --lv-simplest: #7fa7cf; }
+:root[data-look="paper"] #view-onboard { --lv-lighter: #b7811a; --lv-focused: #4f8a66; --lv-simplest: #3f74a8; }
+.lv-slide[data-lv="lighter"], .lv[data-lv="lighter"] { --lv-c: var(--lv-lighter); }
+.lv-slide[data-lv="focused"], .lv[data-lv="focused"] { --lv-c: var(--lv-focused); }
+.lv-slide[data-lv="simplest"], .lv[data-lv="simplest"] { --lv-c: var(--lv-simplest); }
+.lv-ends { display: flex; justify-content: space-between; font-size: var(--t-xs); color: var(--faint); margin-bottom: -2px; }
+#ob-lv-range::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--lv-lighter), var(--lv-focused) 50%, var(--lv-simplest)); opacity: 0.9; }
+#ob-lv-range::-moz-range-track { background: linear-gradient(to right, var(--lv-lighter), var(--lv-focused) 50%, var(--lv-simplest)); }
+#ob-lv-range::-moz-range-progress { background: transparent; }
+#ob-lv-range::-webkit-slider-thumb { background: var(--lv-c); border: 3px solid var(--bg); box-shadow: 0 0 0 2px var(--lv-c), 0 4px 12px rgba(0, 0, 0, 0.35); transition: background 0.25s, box-shadow 0.25s; }
+#ob-lv-range::-moz-range-thumb { background: var(--lv-c); border: 3px solid var(--bg); }
+.lv-scale button { display: inline-flex; align-items: center; gap: 6px; }
+.lv-scale i { width: 9px; height: 9px; border-radius: 50%; opacity: 0.55; }
+.lv-scale [data-lv="lighter"] i { background: var(--lv-lighter); }
+.lv-scale [data-lv="focused"] i { background: var(--lv-focused); }
+.lv-scale [data-lv="simplest"] i { background: var(--lv-simplest); }
+.lv-scale button.on i { opacity: 1; }
+.lv-slide[data-lv="lighter"] .lv-scale button.on { color: var(--lv-lighter); }
+.lv-slide[data-lv="focused"] .lv-scale button.on { color: var(--lv-focused); }
+.lv-slide[data-lv="simplest"] .lv-scale button.on { color: var(--lv-simplest); }
+.lv .lv-g span { border-color: var(--lv-c, var(--line)); color: var(--lv-c, var(--muted)); background: color-mix(in srgb, var(--lv-c, transparent) 10%, transparent); }

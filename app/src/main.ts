@@ -2608,6 +2608,7 @@ function paintObLv(level: Level) {
   document.querySelectorAll<HTMLButtonElement>("#ob-lv-scale button").forEach((b) => {
     b.classList.toggle("on", b.dataset.lv === level);
   });
+  document.querySelector<HTMLElement>("#ob-lv-slide")!.dataset.lv = level;
   document.querySelector<HTMLElement>("#ob-lv-say")!.textContent = LV_SAY[level];
 }
 // The phone takes turns: the home page, then someone searching. Each
