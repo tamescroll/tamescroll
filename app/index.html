@@ -218,6 +218,16 @@
             <section class="pane" id="pane-bringback" hidden>
               <p class="pane-intro">Feeds and endless videos start hidden on these sites. Tap one to bring back the parts you want.</p>
               <div id="site-here"></div>
+              <section class="group pad level-card" aria-label="How much to see">
+                <div class="row-title">How much to see, on every site</div>
+                <div class="seg" id="level-seg" role="radiogroup" aria-label="How much to see">
+                  <span class="seg-thumb" aria-hidden="true"></span>
+                  <button type="button" class="seg-opt" role="radio" data-lv="lighter">Lighter</button>
+                  <button type="button" class="seg-opt" role="radio" data-lv="focused">Focused</button>
+                  <button type="button" class="seg-opt" role="radio" data-lv="simplest">Simplest</button>
+                </div>
+                <p class="row-sub level-say"><span id="level-say"></span> <button type="button" class="link-btn" id="level-undo" hidden>Undo</button></p>
+              </section>
               <div id="bring-back"></div>
               <div id="manage-platforms"></div>
               <!-- Link ownership (1108). Android + YouTube chosen only; main.ts
@@ -493,6 +503,50 @@
             <div class="actions center col narrow-actions">
               <button type="button" class="btn-solid" id="ob-why-next" disabled>Continue</button>
               <button type="button" class="link-btn center" id="ob-why-skip">Not sure yet</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- HOW MUCH TO SEE (issue #116, draft). One answer for every
+             site: the phone shows a busy page, then folds it to the level
+             picked. Named for the screen, never for the person. -->
+        <div class="ob-step" data-step="see" hidden>
+          <div class="ob-center">
+            <div class="ob-stage stg-dev lv-stage" aria-hidden="true"><div class="dev">
+              <div class="demo lv" id="ob-lv" data-lv="busy" data-view="home">
+                <div class="demo-bar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>videos.example</span></div>
+                <div class="demo-feed lv-home">
+                  <div class="lv-p lv-nag"><div class="lv-f"><div class="lv-nagbox">Open in the app <b>Open</b></div></div><div class="lv-g"><div><span>App banner hidden</span></div></div></div>
+                  <div class="lv-search"><i></i>Search</div>
+                  <div class="lv-p lv-chips"><div class="lv-f"><div class="lv-chiprow"><span class="on">All</span><span>Music</span><span>News</span><span>Live</span></div></div><div class="lv-g"><div><span>Topics hidden</span></div></div></div>
+                  <div class="lv-p lv-shorts"><div class="lv-f"><div><div class="demo-label">Short videos</div><div class="demo-shorts"><span class="demo-thumb t3"><em class="lv-views">1.2M</em></span><span class="demo-thumb t4"><em class="lv-views">880K</em></span><span class="demo-thumb t1"><em class="lv-views">3.4M</em></span><span class="demo-thumb t2"><em class="lv-views">2M</em></span></div></div></div><div class="lv-g"><div><span>Short videos hidden</span></div></div></div>
+                  <div class="lv-p lv-recs"><div class="lv-f"><div><div class="demo-label">Recommended for you</div><div class="demo-row"><span class="demo-thumb t3"><em class="lv-prev">▶ Preview</em></span><span class="lv-t"><b>You won't believe this ending</b><small>Everything Daily · 4.1M views</small></span></div><div class="demo-row"><span class="demo-thumb t4"></span><span class="lv-t"><b>Top 50 moments, ranked</b><small>Listicle Hub · 2.2M views</small></span></div></div></div><div class="lv-g"><div><span>Recommended feed hidden</span></div></div></div>
+                  <div class="demo-label">From channels you follow</div>
+                  <div class="demo-row"><span class="demo-thumb t1"></span><span class="lv-t"><b>Slow bread at home</b><small>Hearth Kitchen · 2 days ago</small></span></div>
+                  <div class="demo-row"><span class="demo-thumb t2"></span><span class="lv-t"><b>A quiet walk in the old town</b><small>Long Walks · 5 days ago</small></span></div>
+                  <div class="lv-p lv-upnext"><div class="lv-f"><div><div class="demo-label">Up next, after a video ends</div><div class="demo-row"><span class="demo-thumb t3"></span><span class="lv-t"><b>One more before bed</b><small>Everything Daily · 3.1M views</small></span></div></div></div><div class="lv-g"><div><span>Up next hidden</span></div></div></div>
+                  <div class="lv-f lv-calm"><p>That's all. Search, or open a link.</p></div>
+                </div>
+                <div class="demo-feed lv-find">
+                  <div class="lv-search lv-typed"><i></i><span id="ob-lv-q"></span><u></u></div>
+                  <div class="lv-p lv-sugg"><div class="lv-f"><div><ul class="lv-sug"><li>bread at home <b>viral</b></li><li>bread hack that broke the internet</li><li>bread asmr compilation</li></ul></div></div><div class="lv-g"><div><span>Search suggestions hidden</span></div></div></div>
+                  <div class="demo-label">Results</div>
+                  <div class="demo-row"><span class="demo-thumb t1"></span><span class="lv-t"><b>Slow bread at home</b><small>Hearth Kitchen · 2 days ago</small></span></div>
+                  <div class="lv-p lv-sshorts"><div class="lv-f"><div><div class="demo-shorts"><span class="demo-thumb t3"><em class="lv-views">5M</em></span><span class="demo-thumb t4"><em class="lv-views">2.4M</em></span><span class="demo-thumb t2"><em class="lv-views">910K</em></span><span class="demo-thumb t1"><em class="lv-views">1M</em></span></div></div></div><div class="lv-g"><div><span>Short videos hidden</span></div></div></div>
+                  <div class="lv-p lv-insert"><div class="lv-f"><div><div class="demo-label">People also watched</div><div class="demo-row"><span class="demo-thumb t3"></span><span class="lv-t"><b>I tried every viral bread hack</b><small>Everything Daily · 9M views</small></span></div></div></div><div class="lv-g"><div><span>Extra shelves hidden</span></div></div></div>
+                  <div class="demo-row"><span class="demo-thumb t2"></span><span class="lv-t"><b>Sourdough for beginners</b><small>Bake Simple · 1 week ago</small></span></div>
+                </div>
+              </div>
+            </div></div>
+            <h1 class="display">How much do you want to see?</h1>
+            <div class="lv-slide" id="ob-lv-slide" data-lv="focused">
+              <div class="lv-rail" aria-hidden="true"><span class="lv-fill"></span><i></i><i></i><i></i><span class="lv-knob"></span></div>
+              <input type="range" class="lv-range" id="ob-lv-range" min="0" max="2" step="1" value="1" aria-label="How much to see">
+              <div class="lv-scale" id="ob-lv-scale"><button type="button" data-lv="lighter">Lighter</button><button type="button" data-lv="focused">Focused</button><button type="button" data-lv="simplest">Simplest</button></div>
+            </div>
+            <p class="lede" id="ob-lv-say"></p>
+            <div class="actions center col narrow-actions">
+              <button type="button" class="btn-solid" id="ob-lv-next">Continue</button>
             </div>
           </div>
         </div>

@@ -1,0 +1,54 @@
+{
+  "_comment": "Setup levels (issue #116). Every switch in rules/*.txt has a kind; a level lists the kinds it SHOWS. Kinds no level lists (short, preview, safety) stay hidden in all three. Focused must equal the shipped defaults (watch_recs, home_chips shown). app/gaze/test/profiles.test.mjs fails on a switch with no kind.",
+  "kinds": {
+    "home": "feed",
+    "home_shelves": "feed",
+    "watch": "feed",
+    "for_you": "feed",
+    "news": "feed",
+    "explore_menu": "explore",
+    "explore": "explore",
+    "discovery": "explore",
+    "browse": "explore",
+    "marketplace": "explore",
+    "live": "explore",
+    "suggested": "suggest",
+    "pymk": "suggest",
+    "sidebar": "suggest",
+    "side_recs": "suggest",
+    "search_inserts": "search",
+    "search_suggestions": "search",
+    "player_skip": "skip",
+    "watch_recs": "upnext",
+    "home_chips": "chips",
+    "previews": "preview",
+    "press_flash": "preview",
+    "shorts": "short",
+    "reels": "short",
+    "foryou": "short",
+    "swipe": "short",
+    "short_drama": "short",
+    "nsfw": "safety",
+    "ads": "always",
+    "promoted": "always",
+    "mobile_nags": "always",
+    "nags": "always",
+    "home_signed_out": "always"
+  },
+  "shown": {
+    "lighter": [
+      "feed",
+      "explore",
+      "suggest",
+      "search",
+      "skip",
+      "upnext",
+      "chips"
+    ],
+    "focused": [
+      "upnext",
+      "chips"
+    ],
+    "simplest": []
+  }
+}
