@@ -1323,12 +1323,42 @@ function platformForLink(raw: string): { platform: Platform; url: string } | nul
 
 const openLinkForm = document.querySelector<HTMLFormElement>("#open-link")!;
 const openLinkInput = document.querySelector<HTMLInputElement>("#open-link-input")!;
+// SEARCH THE SITE YOU'RE ON (ZV 2026-12-14). A young tester typed into
+// our bar on YouTube instead of YouTube's own search box and got web
+// results. Opened from a site's bar, the box now searches that site:
+// words go to the site's own search page (Rust's site_search_url), an
+// address still opens, and "Search the web instead" puts the box back to
+// the home screen's web search.
+const searchScope = document.querySelector<HTMLElement>("#search-scope")!;
+const searchScopeText = document.querySelector<HTMLElement>("#search-scope-text")!;
+const BOX_PLACEHOLDER = openLinkInput.placeholder;
+let searchSite: Platform | null = null;
+
+function scopeSearch(platform: Platform | null) {
+  searchSite = platform;
+  searchScope.hidden = !platform;
+  const label = platform ? `Search ${platform.name} or type a site` : BOX_PLACEHOLDER;
+  openLinkInput.placeholder = label;
+  openLinkInput.setAttribute("aria-label", label);
+  // A word search wants the keyboard with a space bar, not the URL one.
+  openLinkInput.inputMode = platform ? "search" : "url";
+  openLinkInput.enterKeyHint = platform ? "search" : "go";
+  if (platform) searchScopeText.textContent = `Searching ${platform.name}`;
+}
+
+document.querySelector("#search-scope-web")!.addEventListener("click", () => {
+  scopeSearch(null);
+  openLinkInput.focus();
+});
+
 openLinkForm.addEventListener("submit", (e) => {
   e.preventDefault();
   const raw = openLinkInput.value;
   if (!raw.trim()) return;
   const hit = platformForLink(raw);
+  const site = searchSite;
   openLinkInput.value = "";
+  scopeSearch(null);
   if (hit) {
     if (!(readChosen() ?? []).includes(hit.platform.id)) {
       writeChosen([...(readChosen() ?? []), hit.platform.id]);
@@ -1337,12 +1367,12 @@ openLinkForm.addEventListener("submit", (e) => {
     void open(hit.platform, hit.url);
     return;
   }
-  // Anything else is an address or a search; Rust decides which and only
-  // ever opens http(s).
-  void openAddress(raw);
+  // Anything else is an address or a search (of the site the box was
+  // opened from, if any); Rust decides which and only ever opens http(s).
+  void openAddress(raw, site?.id ?? null);
 });
 
-async function openAddress(raw: string) {
+async function openAddress(raw: string, site: string | null = null) {
   status.textContent = "Opening…";
   await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   try {
@@ -1352,6 +1382,7 @@ async function openAddress(raw: string) {
       strength: getStrength(),
       gender: getGender(),
       shownMap: shownMapForRust(),
+      site,
     });
     if (!isAndroid) status.textContent = restingStatus;
   } catch (error) {
@@ -3225,7 +3256,11 @@ async function start() {
       if (bar) {
         history.replaceState(null, "", location.pathname);
         if (bar.kind === "search") {
-          openLinkInput.value = bar.page;
+          // From one of our sites the box starts empty and searches that
+          // site; from any other page it holds the address, as before.
+          const site = shared ? undefined : platformForPage(bar.page);
+          scopeSearch(site ?? null);
+          openLinkInput.value = site ? "" : bar.page;
           openLinkInput.focus();
           openLinkInput.select();
         } else if (bar.kind === "library") {

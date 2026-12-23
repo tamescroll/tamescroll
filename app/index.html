@@ -50,6 +50,11 @@
           <input id="open-link-input" type="search" inputmode="url" enterkeyhint="go" autocapitalize="off" spellcheck="false" placeholder="Search privately or type a site" aria-label="Search privately or type a site" />
           <button type="submit" class="go-btn" aria-label="Go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         </form>
+        <!-- Opened from a site's bar: the box searches that site (ZV 2026-12-14). -->
+        <p class="search-scope" id="search-scope" hidden>
+          <span id="search-scope-text"></span>
+          <button type="button" class="link-btn" id="search-scope-web">Search the web instead</button>
+        </p>
 
         <p class="eyebrow tiles-head">Favourites</p>
         <div id="tiles" class="tiles" aria-label="Favourites"></div>
