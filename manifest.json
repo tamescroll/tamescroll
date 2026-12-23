@@ -1,18 +1,18 @@
 {
  "format": 1,
  "for_build": 1153,
- "seq": 1797924484,
- "commit": "572ed32c0fe8a956041fdc9620f02b558e0b4a8c",
+ "seq": 1798011880,
+ "commit": "e4cc8a95c918ed9cb9492b3ee74f7d9bf3269816",
  "disabled": false,
  "files": {
-  "assets/app-q1Z2P7E8.js": {
-   "sha256": "602c318b44c0c3284c585205bc29dc4a0537ab48e7190c8836719dfa3c2573f0"
-  },
-  "assets/index-BevFrG-L.js": {
-   "sha256": "4464e2e25817e90027f38fdae8b2135d48b55d8dd7907781407ed8ca5014e2a8"
+  "assets/app-WxBmIOFX.js": {
+   "sha256": "59a9c28834755ab129092fff4f807ddc2a02212937d31fbc9b6bd5a0b7b84372"
   },
   "assets/index-GMn1cFkv.css": {
    "sha256": "98abc9bb5d67e881512ac7b86a25655eadf65145bc726e9926e6fdf0b7b3e6d4"
+  },
+  "assets/index-bC5kH7k6.js": {
+   "sha256": "8121950646e173b01ad56124d262f05e3bfd7f6739c6d1f709d3b26151a8f2d6"
   },
   "assets/inter-cyrillic-400-normal-HOLc17fK.woff": {
    "sha256": "6e441a6c94788318fa02b6d0a633aa29eebe27b69c6567eb1e59b4edc68ed70e"
@@ -201,7 +201,7 @@
    "sha256": "682ecba3ca9a91afe404b4f8148d3f057a41fd002ad3d7c94cae52dcf7350ae8"
   },
   "index.html": {
-   "sha256": "68d9ad00abbcc05736b01b9644adab7d63f6983bc7505bc09999003cd4f10a5f"
+   "sha256": "ede073ee41ef721871ec8c650bfefe1605e30f5f865eb88cecbeec53f636ab4e"
   }
  }
 }
