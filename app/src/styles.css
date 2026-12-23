@@ -1829,11 +1829,11 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv-g span { display: block; margin-bottom: 6px; padding: 4px 9px; border: 1px dashed var(--line); border-radius: 8px; color: var(--faint); font-size: 10.5px; text-align: center; }
 .lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts) > .lv-f,
 .lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs) > .lv-f,
-.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips) > .lv-f,
+.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips, .lv-upnext) > .lv-f,
 .lv:not([data-lv="focused"]):not([data-lv="simplest"]) > .demo-feed > .lv-calm { grid-template-rows: 0fr; opacity: 0; }
 .lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts) > .lv-g,
 .lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs) > .lv-g,
-.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips) > .lv-g { grid-template-rows: 1fr; opacity: 1; }
+.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips, .lv-upnext) > .lv-g { grid-template-rows: 1fr; opacity: 1; }
 .lv-prev { position: absolute; left: 4px; top: 4px; padding: 1px 5px; border-radius: 4px; background: #c0392b; color: #fff; font-size: 8.5px; font-style: normal; font-weight: 600; white-space: nowrap; transition: opacity 0.3s; }
 .lv:not([data-lv="busy"]) .lv-prev { opacity: 0; }
 .lv-nagbox { display: flex; justify-content: space-between; margin-bottom: var(--s2); padding: 6px 10px; border-radius: 8px; background: #1f2a36; color: #b9c7d6; font-size: 11px; }
@@ -1848,11 +1848,6 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv .demo-thumb { width: 64px; height: 38px; }
 .lv .demo-shorts .demo-thumb { height: 58px; }
 .lv-calm p { margin: var(--s2) 0 0; text-align: center; color: var(--faint); font-size: 11.5px; }
-.lv[data-lv="simplest"] .lv-search { height: 36px; font-size: 14px; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.lv[data-lv="simplest"] .demo-label { font-size: 13px; color: var(--muted); }
-.lv[data-lv="simplest"] .demo-thumb { width: 84px; height: 50px; }
-.lv[data-lv="simplest"] .demo-lines i { height: 9px; }
-.lv[data-lv="simplest"] .lv-calm p { font-size: 13.5px; }
 .lv-stage { height: clamp(260px, 52vh, 470px); }
 .lv-stage .dev { top: 18px; width: min(70%, 280px); }
 .lv-stage::after { height: 18%; }
@@ -1864,8 +1859,12 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv-t { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
 .lv-t b { font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: font-size 0.4s; }
 .lv-t small { font-size: 9.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: font-size 0.4s; }
-.lv[data-lv="simplest"] .lv-t b { font-size: 13.5px; white-space: normal; }
-.lv[data-lv="simplest"] .lv-t small { font-size: 11px; }
 .lv-views { position: absolute; left: 4px; bottom: 3px; color: #fff; font-size: 9px; font-style: normal; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .lv-g span { font-size: 11px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .lv .lv-f, .lv .lv-g, .lv-search { transition: none; } }
+
+/* Settings -> Sites: the level on top (issue #116) */
+.level-card .row-title { margin-bottom: var(--s2); }
+.level-card .seg { margin-bottom: var(--s2); }
+.level-say { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin: 0; }
+.level-say .link-btn { padding: 0; min-height: 0; font-size: inherit; color: var(--ink); text-decoration: underline; }

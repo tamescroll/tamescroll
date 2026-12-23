@@ -5,6 +5,7 @@ import "@fontsource/inter/600.css";
 import "@fontsource/spectral/400.css";
 import "@fontsource/spectral/500.css";
 import "./styles.css";
+import PROFILES from "./profiles.json";
 
 type Platform = {
   id: string;
@@ -2258,7 +2259,41 @@ function openSettings() {
   siteHere.textContent = "";
   showView("settings");
   showPane("bringback");
+  void paintLevelRow();
 }
+
+// ---- Settings -> Sites: the level on top (issue #116) ----
+async function paintLevelRow(note = "") {
+  const level = await matchingLevel();
+  document.querySelectorAll<HTMLButtonElement>("#level-seg .seg-opt").forEach((b) => {
+    b.classList.toggle("active", b.dataset.lv === level);
+    b.setAttribute("aria-checked", String(b.dataset.lv === level));
+  });
+  placeThumb(document.querySelector("#level-seg"));
+  document.querySelector<HTMLElement>("#level-say")!.textContent =
+    note || (level ? LV_SAY[level] : "Your own mix. Pick one to start again from it.");
+  document.querySelector<HTMLButtonElement>("#level-undo")!.hidden = !note;
+}
+document.querySelectorAll<HTMLButtonElement>("#level-seg .seg-opt").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const level = btn.dataset.lv as Level;
+    const n = await applyLevel(level);
+    refreshAll();
+    await paintLevelRow(n === 0 ? `Already ${LV_NAME[level]}.` : `${LV_NAME[level]}: changed ${n} ${n === 1 ? "switch" : "switches"}.`);
+  });
+});
+document.querySelector<HTMLButtonElement>("#level-undo")!.addEventListener("click", async () => {
+  if (!levelUndo) return;
+  writeShownMap(levelUndo.map);
+  if (levelUndo.level) localStorage.setItem(LV_KEY, levelUndo.level); else localStorage.removeItem(LV_KEY);
+  levelUndo = null;
+  refreshAll();
+  await paintLevelRow();
+});
+// A switch flipped by hand can turn a level into the person's own mix.
+document.querySelector("#bring-back")!.addEventListener("click", (e) => {
+  if ((e.target as Element).closest(".switch")) window.setTimeout(() => void paintLevelRow(), 50);
+});
 
 // The version under the name in About. Desktop and a shell without the
 // app plugin keep the line empty.
@@ -2483,18 +2518,76 @@ function renderObWhy(picked = readWhy()) {
 }
 
 
-// ---- how much to see (issue #116, DRAFT) ----
+// ---- how much to see (issue #116) ----
 // One answer for every site, named for the screen and never for the
-// person. Focused is today's defaults, so Skip and a first Continue keep
-// exactly what ships now. The answer is kept on this phone only; turning
-// it into each site's switches waits on ZV's ruling on what each hides.
+// person. Each switch in rules/*.txt has a kind in profiles.json and a
+// level lists the kinds it shows, so a site added later follows the
+// level with no new work. Focused is the shipped defaults, so Skip and a
+// first Continue change nothing. A stored choice is only rewritten when
+// the person picks a DIFFERENT level, never on an update or a replay.
 const LV_KEY = "tamescroll.profile";
 type Level = "lighter" | "focused" | "simplest";
 const LV_SAY: Record<Level, string> = {
   lighter: "Your feeds stay. Autoplay, previews and endless short videos go.",
   focused: "No feeds. Search, who you follow, and what you pick.",
-  simplest: "Only what you search for or are sent, with bigger text.",
+  simplest: "Only what you search for or are sent. Nothing plays next.",
 };
+const LV_NAME: Record<Level, string> = { lighter: "Lighter", focused: "Focused", simplest: "Simplest" };
+const LV_KINDS = PROFILES.kinds as Record<string, string>;
+
+function levelPlatformIds(): string[] {
+  const list = allPlatforms.length ? allPlatforms : readCachedPlatforms() ?? [];
+  return list.map((p) => p.id);
+}
+
+// Each platform's switches as the level wants them; switches with no
+// kind keep whatever they are now.
+async function levelMap(level: Level, from: Record<string, string[]>): Promise<{ map: Record<string, string[]>; changed: number }> {
+  const shownKinds = new Set<string>(PROFILES.shown[level]);
+  const map: Record<string, string[]> = { ...from };
+  let changed = 0;
+  for (const id of levelPlatformIds()) {
+    let surfaces: SurfaceInfo[];
+    try { surfaces = await invoke<SurfaceInfo[]>("surfaces", { id }); } catch { continue; }
+    const cur = new Set(Array.isArray(map[id]) ? map[id] : surfaces.filter((x) => x.default_shown).map((x) => x.id));
+    for (const surface of surfaces) {
+      const kind = LV_KINDS[surface.id];
+      if (!kind) continue;
+      const want = shownKinds.has(kind);
+      if (cur.has(surface.id) !== want) {
+        changed++;
+        if (want) cur.add(surface.id); else cur.delete(surface.id);
+      }
+    }
+    map[id] = [...cur];
+  }
+  return { map, changed };
+}
+
+// Undo keeps what was there before the last level change.
+let levelUndo: { map: Record<string, string[]>; level: string | null } | null = null;
+
+async function applyLevel(level: Level): Promise<number> {
+  const before = readShownMap();
+  const prevLevel = localStorage.getItem(LV_KEY);
+  levelUndo = { map: before, level: prevLevel };
+  const { map, changed } = await levelMap(level, before);
+  writeShownMap(map);
+  localStorage.setItem(LV_KEY, level);
+  return changed;
+}
+
+// Which level the switches match now, or null for the person's own mix.
+async function matchingLevel(): Promise<Level | null> {
+  const now = readShownMap();
+  const stored = localStorage.getItem(LV_KEY);
+  const order: Level[] = stored === "lighter" || stored === "simplest" ? [stored, "focused"] : ["focused", "lighter", "simplest"];
+  for (const level of order) {
+    if ((await levelMap(level, now)).changed === 0) return level;
+  }
+  return null;
+}
+
 function readLevel(): Level {
   try {
     const v = localStorage.getItem(LV_KEY);
@@ -2910,7 +3003,10 @@ function bindOnboarding() {
     });
   });
   document.querySelector<HTMLButtonElement>("#ob-lv-next")!.addEventListener("click", () => {
-    try { localStorage.setItem(LV_KEY, obLevel); } catch { /* fine, Focused is the default */ }
+    // Same level as before (a first run on Focused, or a replay left
+    // alone) changes nothing; a different one rewrites the switches.
+    if (obLevel !== readLevel()) void applyLevel(obLevel).then(() => refreshAll());
+    else try { localStorage.setItem(LV_KEY, obLevel); } catch { /* fine, Focused is the default */ }
     obGoto(obNext("see"));
   });
   document.querySelectorAll<HTMLButtonElement>("#ob-why-opts .why-opt").forEach((btn) => {

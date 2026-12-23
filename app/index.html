@@ -218,6 +218,16 @@
             <section class="pane" id="pane-bringback" hidden>
               <p class="pane-intro">Feeds and endless videos start hidden on these sites. Tap one to bring back the parts you want.</p>
               <div id="site-here"></div>
+              <section class="group pad level-card" aria-label="How much to see">
+                <div class="row-title">How much to see, on every site</div>
+                <div class="seg" id="level-seg" role="radiogroup" aria-label="How much to see">
+                  <span class="seg-thumb" aria-hidden="true"></span>
+                  <button type="button" class="seg-opt" role="radio" data-lv="lighter">Lighter</button>
+                  <button type="button" class="seg-opt" role="radio" data-lv="focused">Focused</button>
+                  <button type="button" class="seg-opt" role="radio" data-lv="simplest">Simplest</button>
+                </div>
+                <p class="row-sub level-say"><span id="level-say"></span> <button type="button" class="link-btn" id="level-undo" hidden>Undo</button></p>
+              </section>
               <div id="bring-back"></div>
               <div id="manage-platforms"></div>
               <!-- Link ownership (1108). Android + YouTube chosen only; main.ts
@@ -514,6 +524,7 @@
                   <div class="demo-label">From channels you follow</div>
                   <div class="demo-row"><span class="demo-thumb t1"></span><span class="lv-t"><b>Slow bread at home</b><small>Hearth Kitchen · 2 days ago</small></span></div>
                   <div class="demo-row"><span class="demo-thumb t2"></span><span class="lv-t"><b>A quiet walk in the old town</b><small>Long Walks · 5 days ago</small></span></div>
+                  <div class="lv-p lv-upnext"><div class="lv-f"><div><div class="demo-label">Up next, after a video ends</div><div class="demo-row"><span class="demo-thumb t3"></span><span class="lv-t"><b>One more before bed</b><small>Everything Daily · 3.1M views</small></span></div></div></div><div class="lv-g"><div><span>Up next hidden</span></div></div></div>
                   <div class="lv-f lv-calm"><p>That's all. Search, or open a link.</p></div>
                 </div>
               </div>
