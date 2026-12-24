@@ -4,8 +4,8 @@ import { wantedScripts } from '../src/scripts.js';
 
 const ids = (settings) => wantedScripts(settings).map((s) => s.id).sort();
 
-test('install defaults on YouTube: Shorts redirect and autoplay stop, no ad scriptlets (ads shown)', () => {
-  assert.deepEqual(ids({ sites: { youtube: { on: true, shown: ['ads', 'watch_recs'] } } }), ['youtube-autoplay', 'youtube-shorts']);
+test('install defaults on YouTube: Shorts redirect, Shorts search chip and autoplay stop, no ad scriptlets (ads shown)', () => {
+  assert.deepEqual(ids({ sites: { youtube: { on: true, shown: ['ads', 'watch_recs'] } } }), ['youtube-autoplay', 'youtube-shorts', 'youtube-shorts-chip']);
 });
 
 test('ads hidden adds the ad scriptlets in the page world', () => {
