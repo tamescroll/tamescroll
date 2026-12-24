@@ -1820,7 +1820,8 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 #view-launcher .tile .dot { width: 58px; height: 58px; border-radius: 18px; font-size: 26px; }
 
 /* ---------- how much to see (issue #116, draft) ----------
-   The phone starts busy and folds to the level picked. Every part that
+   The phone shows one home page and changes only when the slider
+   moves (his 2026-12-23: no loop, no search scene). Every part that
    goes leaves a small dashed "hidden" tag in its place, so the change is
    read, not guessed. */
 .lv .lv-f, .lv .lv-g { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.45s ease; }
@@ -1828,16 +1829,14 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .lv .lv-g { grid-template-rows: 0fr; opacity: 0; }
 .lv-g span { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; color: var(--faint); font-size: 10px; }
 .lv-g span::before, .lv-g span::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
-.lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts, .lv-sshorts) > .lv-f,
-.lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-sshorts, .lv-sugg, .lv-insert) > .lv-f,
-.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips, .lv-upnext, .lv-sshorts, .lv-sugg, .lv-insert) > .lv-f,
+.lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts) > .lv-f,
+.lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs) > .lv-f,
+.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips, .lv-upnext) > .lv-f,
 .lv:not([data-lv="focused"]):not([data-lv="simplest"]) > .lv-home > .lv-calm { grid-template-rows: 0fr; opacity: 0; }
-.lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts, .lv-sshorts) > .lv-g,
-.lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-sshorts, .lv-sugg, .lv-insert) > .lv-g,
-.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips, .lv-upnext, .lv-sshorts, .lv-sugg, .lv-insert) > .lv-g { grid-template-rows: 1fr; opacity: 1; }
-.lv-prev { position: absolute; left: 4px; top: 4px; padding: 1px 5px; border-radius: 4px; background: #c0392b; color: #fff; font-size: 8.5px; font-style: normal; font-weight: 600; white-space: nowrap; transition: opacity 0.3s; }
-.lv:not([data-lv="busy"]) .lv-prev { opacity: 0; }
-.lv-nagbox { display: flex; justify-content: space-between; margin-bottom: var(--s2); padding: 6px 10px; border-radius: 8px; background: #1f2a36; color: #b9c7d6; font-size: 11px; }
+.lv[data-lv="lighter"] :is(.lv-nag, .lv-shorts) > .lv-g,
+.lv[data-lv="focused"] :is(.lv-nag, .lv-shorts, .lv-recs) > .lv-g,
+.lv[data-lv="simplest"] :is(.lv-nag, .lv-shorts, .lv-recs, .lv-chips, .lv-upnext) > .lv-g { grid-template-rows: 1fr; opacity: 1; }
+.lv:not([data-lv="busy"]) .lv-nagbox { display: flex; justify-content: space-between; margin-bottom: var(--s2); padding: 6px 10px; border-radius: 8px; background: #1f2a36; color: #b9c7d6; font-size: 11px; }
 .lv-nagbox b { color: #8ec5ff; }
 .lv-search { display: flex; align-items: center; gap: 6px; height: 26px; margin-bottom: var(--s2); padding: 0 10px; border-radius: 99px; background: var(--skel); color: var(--faint); font-size: 11px; transition: height 0.4s, font-size 0.4s; }
 .lv-search i { width: 9px; height: 9px; border: 1.6px solid currentColor; border-radius: 50%; }
@@ -1881,17 +1880,3 @@ button.lrow { padding: var(--s2) var(--s3); gap: var(--s3); }
 .level-card .seg { margin-bottom: var(--s2); }
 .level-say { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin: 0; }
 .level-say .link-btn { padding: 0; min-height: 0; font-size: inherit; color: var(--ink); text-decoration: underline; }
-
-/* the phone also searches (issue #116): home, then a search, in turn */
-.lv .lv-find { display: none; }
-.lv[data-view="find"] .lv-home { display: none; }
-.lv[data-view="find"] .lv-find { display: block; animation: lv-in 0.5s cubic-bezier(0.2, 0, 0, 1); }
-.lv[data-view="home"] .lv-home { animation: lv-in 0.5s cubic-bezier(0.2, 0, 0, 1); }
-@keyframes lv-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.lv-typed { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.lv-typed u { width: 1.5px; height: 13px; background: var(--ink); text-decoration: none; animation: lv-caret 1s steps(1) infinite; }
-@keyframes lv-caret { 50% { opacity: 0; } }
-.lv-sug { list-style: none; margin: -4px 0 var(--s2); padding: 4px 0; border-radius: 8px; background: var(--surface); box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); font-size: 10.5px; color: var(--muted); }
-.lv-sug li { padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-sug b { color: #e0b84c; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .lv[data-view] .lv-home, .lv[data-view] .lv-find { animation: none; } .lv-typed u { animation: none; } }
