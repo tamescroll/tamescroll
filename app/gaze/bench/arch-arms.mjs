@@ -668,7 +668,8 @@ export function makeArms(mod) {
         // with the swept axis the way the wipe did, but it is why a cut
         // arm's ABSOLUTE exposure is still a bound rather than a figure.
         if (cutHere && !o.cutNoDemote) {
-          tracks = o.cutWipe ? [] : demoteTracks(tracks);
+          tracks = o.cutWipe === 'cleared' ? demoteTracks(tracks.filter((t) => t.state !== 'cleared'))
+            : o.cutWipe ? [] : demoteTracks(tracks);
           held = o.hold ? [] : null;
         }
         let base = faceMeta(g, fr.faces.map(readOf));
