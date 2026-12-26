@@ -2312,6 +2312,13 @@ if (
       lateCover = false;
       return false;
     }
+    // A finished pass lifts it only where no render loop is running to do it:
+    // lifted here, the old patches stayed up for one frame before the new
+    // answer was drawn.
+    function passMayLift() {
+      if (lateCover && presenter && presenter.ahead && videoRegion.rendering(video)) return false;
+      return !lateCoverHolds();
+    }
     function delayWanted() {
       return isPlayer && useRegionVideo && !feedPreview() && delayCore.DELAY_MS > 0;
     }
@@ -2789,7 +2796,9 @@ if (
       if (workerVideo()) {
         // Passes never overlap, so this holds for the whole of this one.
         if (nativeVideo()) {
-          var threads = presenter && presenter.ahead ? passThreads(presenter.leadMs()) : 0;
+          // Under the whole cover there is no picture to keep smooth, so the
+          // pass that ends it goes to the faster engine.
+          var threads = presenter && presenter.ahead && !lateCover ? passThreads(presenter.leadMs()) : 0;
           nativeClient.setVideoThreads(threads);
           bumpLife(threads ? 'passesOnCpu' : 'passesOnGpu');
         }
@@ -2911,8 +2920,8 @@ if (
         // cuts are too. While a pass runs they can only be past the frame it
         // judges (gateAhead ran just before it), and noticing one now would
         // throw that pass away: it waits for the next pass, unless the lead
-        // is too short to spend.
-        if (sampling && presenter.leadMs() >= CPU_MIN_LEAD_MS) return;
+        // is too short to spend and nothing covers for it.
+        if (sampling && (lateCover || presenter.leadMs() >= CPU_MIN_LEAD_MS)) return;
         gateAhead(now, false);
         return;
       }
@@ -5237,7 +5246,7 @@ if (
                 // setTracks false = player host vanished — whole blur,
                 // no person may be exposed.
                 if (videoRegion.setTracks(video, render)) {
-                  if (!lateCoverHolds()) {
+                  if (passMayLift()) {
                     video.classList.remove(dom.PENDING_CLASS, dom.FLAGGED_CLASS);
                     if (presenter) presenter.cover(false);
                   }
@@ -5247,7 +5256,7 @@ if (
                   coverVideo();
                 }
               } else {
-                if (!lateCoverHolds()) uncoverVideo();
+                if (passMayLift()) uncoverVideo();
                 videoRegion.clear(video);
                 regionActive = false;
               }

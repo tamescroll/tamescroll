@@ -75,10 +75,14 @@ export var BEHIND_LIMIT_MS = 4000;
 // moment that is still to come. Judging from the playhead and gaining on it
 // instead took two or three passes: 5s of cover on the old Redmi. Everything
 // in between is still decoded, so the cuts in it are known.
-export var START_LEAD_S = 3;
+export var START_LEAD_S = 2.5;
 // ...or whatever has been reached by then (a slow download, a long way from
-// the key frame).
-export var START_WAIT_MS = 1500;
+// the key frame). Generous on purpose: a pass started with too little lead
+// is answered after its moment has been shown, and costs a second one.
+export var START_WAIT_MS = 3000;
+// Frames in the decoder at once during that race. Four is plenty at playing
+// speed and held it to 80 frames a second here.
+var START_QUEUE = 16;
 // From there to LEAD the scan gains this many seconds per second of play.
 var GROW = 1;
 // A cover put up because nothing was judged stays until a verdict is this
@@ -522,7 +526,7 @@ export function attachLookahead(video, opts) {
         configure(group.config);
         return;
       }
-      if (decoder.decodeQueueSize >= MAX_QUEUE) return;
+      if (decoder.decodeQueueSize >= (starting() ? START_QUEUE : MAX_QUEUE)) return;
       if (cursor >= group.samples.length) {
         if (!next) return; // still downloading
         // A gap means the page has not downloaded what is between.

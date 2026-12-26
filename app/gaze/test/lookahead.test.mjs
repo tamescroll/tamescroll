@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS, START_LEAD_S, START_WAIT_MS } from '../src/lookahead.mjs';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS, START_WAIT_MS } from '../src/lookahead.mjs';
 
 const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
 const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
@@ -275,14 +275,15 @@ test('init-entry: with the look-ahead on, a frame no verdict has reached is cove
   assert.match(src, /bumpLife\('delayVerdictLate'\);[\s\S]{0,500}if \(presenter\.ahead\) \{\s*lateCover = true;\s*if \(!video\.classList\.contains\(dom\.FLAGGED_CLASS\)\) coverVideo\(\);\s*\}\s*return null;/);
   assert.match(src, /if \(lateCover && !lateCoverHolds\(\)\) uncoverVideo\(\);/);
   // A finished pass must not lift it early either, with or without patches.
-  assert.match(src, /setTracks\(video, render\)\) \{\s*if \(!lateCoverHolds\(\)\) \{\s*video\.classList\.remove\(dom\.PENDING_CLASS, dom\.FLAGGED_CLASS\);/);
-  assert.match(src, /if \(!lateCoverHolds\(\)\) uncoverVideo\(\);\s*videoRegion\.clear\(video\);/);
+  assert.match(src, /setTracks\(video, render\)\) \{\s*if \(passMayLift\(\)\) \{\s*video\.classList\.remove\(dom\.PENDING_CLASS, dom\.FLAGGED_CLASS\);/);
+  assert.match(src, /lateCover && presenter && presenter\.ahead && videoRegion\.rendering\(video\)\) return false;\s*return !lateCoverHolds\(\);/);
+  assert.match(src, /if \(passMayLift\(\)\) uncoverVideo\(\);\s*videoRegion\.clear\(video\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) lateCover = true;/);
   assert.match(src, /firstVerdictPastCut\(timeline, video\.currentTime\)\)\s*\) return true;/);
   // No pass before the scan is where a start wants it.
   assert.match(src, /gateTick\(now\);\s*if \(presenter && presenter\.ahead && presenter\.starting\(\)\) return;/);
   // A cut past the frame being judged must not throw that pass away.
-  assert.match(src, /if \(sampling && presenter\.leadMs\(\) >= CPU_MIN_LEAD_MS\) return;\s*gateAhead\(now, false\);/);
+  assert.match(src, /if \(sampling && \(lateCover \|\| presenter\.leadMs\(\) >= CPU_MIN_LEAD_MS\)\) return;\s*gateAhead\(now, false\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) coverVideo\(\);\s*sampleOnce\(\);/);
 });
 
@@ -296,10 +297,9 @@ test('the cover after a skip waits for a verdict ahead of the playhead', () => {
 });
 
 test('a start waits for the scan to be ahead, but not for ever', async () => {
-  assert.ok(START_LEAD_S * 1000 > 2500, 'its first pass is a CPU pass');
   const g = rig({ leadMs: 4500 });
   await settle();
-  // The clip is 3s long: it cannot get START_LEAD_S past 1.
+  // The clip is 3s long: 1 plus START_LEAD_S is past its end.
   g.video.currentTime = 1;
   g.heard.seeking();
   await settle();

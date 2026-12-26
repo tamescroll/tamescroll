@@ -1584,6 +1584,11 @@ export function setBoxes(video, boxes) {
  * whatever the timeline answers, none included; clearTimeline (pill
  * off, loadstart, giveUp) is what ends it.
  */
+/** Is the render loop running for this video, and so asking its timeline? */
+export function rendering(video) {
+  return entries.has(video);
+}
+
 export function clear(video) {
   var entry = entries.get(video);
   if (!entry) return;
