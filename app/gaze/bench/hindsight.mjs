@@ -69,6 +69,13 @@ for (const g of ['man', 'woman']) {
   console.log('live ', KEYS.map((k) => f1(sum(banked.map((b) => b.live))[k])).join(' '));
   setHindsightCoverMs(0);
   const base = wins.map(([, w], i) => present(w, banked[i]));
+  // WHO WAS LEFT SHARP, by label: missed women weigh most (owner,
+  // 2026-12-26), and one total hides them behind the children.
+  const missed = (frames) => ['woman', 'man', 'child'].map((lab) => {
+    const only = frames.map((fr) => fr.map((f) => ({ ...f, faces: f.faces.filter((F) => labelOf(F.crop) === lab) })));
+    const t = sum(only); return t.exposureS + t.coveredS ? `${lab} ${t.exposureS.toFixed(1)} of ${(t.exposureS + t.coveredS).toFixed(1)}s` : null;
+  }).filter(Boolean).join(', ');
+  console.log('live missed: ' + missed(banked.map((b) => b.live)));
   // One face alone, asked of score(): which column its half second went to.
   const outcome = (fr, F) => {
     const s = score([{ ...fr, faces: [F] }, { t: fr.t + 0.5, patches: [], faces: [] }], g, labelOf);
@@ -90,6 +97,7 @@ for (const g of ['man', 'woman']) {
     const t = sum(got);
     console.log(String(cover).padStart(5), KEYS.map((k) => f1(t[k])).join(' '), '|',
       ['exposureS', 'sharpOkS', 'coveredS', 'falseCoverS'].map((k) => moved[k] || 0).join(' / '),
+      '| missed ' + missed(got),
       got.flat().filter((f) => f.late).length ? `LATE ${got.flat().filter((f) => f.late).length}` : '');
     if (process.env.WHO) for (const [id, ts] of Object.entries(who).sort((x, y) => y[1].length - x[1].length)) console.log(`        ${id}: ${ts.join(' ')}`);
   }
