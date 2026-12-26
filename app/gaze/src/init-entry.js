@@ -2311,6 +2311,13 @@ if (
         (coverHolds(newest ? newest.mediaTime : null, video.currentTime, video.duration) ||
           !shotSeen(timeline, video.currentTime))
       ) return true;
+      // The delay line after a fallback: its picture runs behind, so the
+      // first verdict lands before the frame it is about is on screen.
+      if (presenter && !presenter.ahead) {
+        var shown = presenter.presentedMediaTime();
+        var first = timeline.snapshots[0];
+        if (shown == null || !first || shown < first.mediaTime) return true;
+      }
       lateCover = false;
       return false;
     }
@@ -2380,6 +2387,9 @@ if (
         p = attachLookahead(video, {
           feed: mediaFeed,
           onJump: aheadJump,
+          unseen: function () {
+            return presenter === p && !shotSeen(timeline, video.currentTime);
+          },
           onLost: function (why) {
             // It has already detached itself. A new stream gets a fresh
             // try on its first verdict; anything else goes to the delay
@@ -2428,7 +2438,7 @@ if (
       if (!p) p = attachDelay(video, host, { delayMs: delayCore.DELAY_MS, onFrame: null });
       if (!p) return;
       presenter = p;
-      lateCover = !!p.ahead;
+      lateCover = !!p.ahead || aheadRefused;
       // Blur-in-frame (idea #5): the presenter paints the renderer's
       // rectangles when BLUR_IN_FRAME is 1; inert otherwise.
       videoRegion.setPainter(video, p.canPaint() ? p.paintPatches : null);
@@ -2474,7 +2484,7 @@ if (
       // Blur-first: the hidden video is pending/flagged until the first
       // verdict says otherwise, and the canvas must say the same.
       presenter.cover(true);
-      if (presenter.ahead) {
+      if (lateCover) {
         // Its cover is the video's own, and the first live pass may just
         // have lifted that with nobody to blur, and so no render loop to
         // put it back.

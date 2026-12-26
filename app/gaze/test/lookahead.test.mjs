@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS, MAX_RATE, START_WAIT_MS } from '../src/lookahead.mjs';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, BEHIND_TRIES, COVER_LIFT_S, coverHolds, LEAD_MS, MAX_RATE, START_WAIT_MS } from '../src/lookahead.mjs';
 
 const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
 const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
@@ -128,13 +128,13 @@ function rig(opts) {
     constructor(cb) { this.cb = cb; this.decodeQueueSize = 0; }
     static isConfigSupported(c) { Decoder.asked = { ...c }; return Promise.resolve({ supported: opts?.supports ? opts.supports(c) : true }); }
     configure() {}
-    decode(c) { fed.push(c.timestamp / 1e6); this.cb.output({ timestamp: c.timestamp, close() {} }); }
+    decode(c) { if (Decoder.stalled) return; fed.push(c.timestamp / 1e6); this.cb.output({ timestamp: c.timestamp, close() {} }); }
     close() {}
   }
   if (opts?.size) for (const gr of feed.find(video).store.groups) Object.assign(gr.config, opts.size);
   const la = attachLookahead(video, {
     feed, leadMs: opts?.leadMs || 1000, Decoder, Chunk: function (i) { Object.assign(this, i); },
-    now: () => clock, onLost: (w) => lost.push(w), onJump: opts?.onJump,
+    now: () => clock, onLost: (w) => lost.push(w), onJump: opts?.onJump, unseen: opts?.unseen,
   });
   return { la, video, heard, fed, lost, send, rec, Decoder, step: (ms) => { clock += ms; } };
 }
@@ -183,7 +183,25 @@ test('scan: a phone that cannot keep ahead hands the video back', async () => {
   await settle();
   g.step(BEHIND_LIMIT_MS + 1);
   await settle();
-  assert.deepEqual(g.lost, ['cannot keep ahead']);
+  assert.deepEqual(g.lost, ['cannot keep ahead: no bytes'], 'bytes we never got will not come: at once');
+});
+
+test('scan: a decoder that stalls gets started over, covered, before the video is handed back', async () => {
+  let jumps = 0;
+  const g = rig({ onJump: () => { jumps++; } });
+  await settle();
+  g.Decoder.stalled = true;
+  g.heard.seeking();
+  await settle();
+  for (let i = 0; i < BEHIND_TRIES; i++) {
+    g.step(1); await settle();
+    g.step(BEHIND_LIMIT_MS + 1); await settle();
+    assert.equal(jumps, i + 1, 'started over, and the caller covers');
+    assert.deepEqual(g.lost, []);
+  }
+  g.step(1); await settle();
+  g.step(BEHIND_LIMIT_MS + 1); await settle();
+  assert.deepEqual(g.lost, ['cannot keep ahead: no frames']);
 });
 
 test('scan: a new stream on the element detaches and says which kind of loss it was', async () => {
@@ -294,9 +312,9 @@ test('the cover after a skip waits for a verdict ahead of the playhead', () => {
   assert.equal(coverHolds(null, 10, 100), true, 'nothing judged');
   assert.equal(coverHolds(9.5, 10, 100), true, 'judged only what has already been shown');
   assert.equal(coverHolds(10 + COVER_LIFT_S / 2, 10, 100), true, 'it would be back at once');
-  assert.equal(coverHolds(10.2, 10, 100), false);
+  assert.equal(coverHolds(10.1 + COVER_LIFT_S, 10, 100), false);
   assert.equal(coverHolds(99.9, 99.95, 100), false, 'at the end there is nothing further to judge');
-  assert.equal(coverHolds(10.2, 10, NaN), false, 'length unknown');
+  assert.equal(coverHolds(10.1 + COVER_LIFT_S, 10, NaN), false, 'length unknown');
 });
 
 test('a start waits for the scan to be ahead, but not for ever', async () => {
@@ -337,15 +355,28 @@ test('slowing down from 2x is not a jump, and a real unannounced jump says so', 
   g.la.detach();
 });
 
-test('the frame a start lands on is judged at once, and no crop outlives a seek', async () => {
+test('paused, the frame on screen is judged at once, and no crop outlives a seek', async () => {
   let made = 0;
   globalThis.createImageBitmap = (src) => Promise.resolve({ src, n: ++made, close() {} });
   try {
-    const g = rig({ leadMs: 4500 });
+    let g = rig({ leadMs: 4500 });
     g.video.readyState = 4;
     g.video.currentTime = 1;
     g.heard.seeking();
     await settle();
+    assert.equal(g.la.starting(), true, 'playing, no pass is spent on a frame that is about to be gone');
+    let unseen = false;
+    g.la.detach();
+    g = rig({ leadMs: 4500, unseen: () => unseen });
+    g.video.readyState = 4;
+    g.video.currentTime = 1;
+    g.heard.seeking();
+    await settle();
+    g.video.paused = true;
+    g.heard.pause();
+    assert.notEqual(g.la.newestMediaTime(), null, 'judged already: nothing to do');
+    unseen = true;
+    g.heard.pause();
     assert.equal(g.la.starting(), false, 'one pass may run before the scan is ahead');
     const first = await g.la.requestVerdictFrame();
     assert.equal(first.mediaTime, 1);
@@ -362,9 +393,11 @@ test('init-entry: nothing unjudged is shown at an attach, in a seek, at 2x or af
   const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8').replace(/\r/g, '');
   const fn = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n    }\n', i)); };
   assert.ok(MAX_RATE >= 2);
+  // After a fallback the delay line shows nothing older than its first verdict.
+  assert.match(fn('lateCoverHolds'), /!presenter\.ahead[\s\S]*?shown < first\.mediaTime\) return true;/);
   assert.match(fn('keepMs'), /LEAD_MS \* MAX_RATE/);
   // The attach covers and starts the loop that keeps asking.
-  assert.match(fn('delayAttach'), /if \(presenter\.ahead\) \{[\s\S]*?coverVideo\(\);\s*videoRegion\.setTracks\(video, \[\]\);\s*\}/);
+  assert.match(fn('delayAttach'), /lateCover = !!p\.ahead \|\| aheadRefused;[\s\S]*?if \(lateCover\) \{[\s\S]*?coverVideo\(\);\s*videoRegion\.setTracks\(video, \[\]\);\s*\}/);
   assert.match(fn('delayAttach'), /delayDetach\(\);\s*\/\/[^\n]*\n\s*passEpoch\+\+;/);
   assert.match(fn('delayAttach'), /> AHEAD_HOLD_MS \|\| !shotSeen\(timeline, m\)/);
   for (const s of ['videoTracks = \\[\\]', 'resetTimeline\\(timeline\\)', 'passEpoch\\+\\+', 'lateCover = true', 'coverVideo\\(\\)'])

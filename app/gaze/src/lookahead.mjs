@@ -78,8 +78,12 @@ var PUMP_MS = 50;
 // Compressed bytes kept per stream; past it the farthest-ahead groups go.
 export var STORE_BYTES_MAX = 48 * 1024 * 1024;
 var KEEP_BEHIND_S = 1;
-// Fallen behind the playhead for this long and the phone cannot do it.
+// Fallen behind the playhead for this long, BEHIND_TRIES times over with no
+// recovery between, and the phone cannot do it. Once was too quick: a page
+// still loading starved the decoder at 3 openings in 12 (old Redmi), and the
+// delay line then had the whole video.
 export var BEHIND_LIMIT_MS = 4000;
+export var BEHIND_TRIES = 2;
 // A SEEK STARTS THIS FAR AHEAD. The picture is covered anyway until the
 // first verdict lands, about a pass later, so that verdict is asked for a
 // moment that is still to come. Judging from the playhead and gaining on it
@@ -98,7 +102,7 @@ var GROW = 1;
 // A cover put up because nothing was judged stays until a verdict is this
 // far ahead of the playhead: lifted at the first verdict it was back a
 // moment later, on and off, until the lead had grown past a pass.
-export var COVER_LIFT_S = 0.15;
+export var COVER_LIFT_S = 1;
 
 /** May that cover not be lifted yet? */
 export function coverHolds(judgedTo, at, duration) {
@@ -289,6 +293,8 @@ export function attachLookahead(video, opts) {
   var ahead = 0; // seconds of lead earned so far, up to `lead`
   var pumpedAt = null;
   var startedAt = null; // still racing to START_LEAD_S since then
+  var slow = 0; // times past BEHIND_LIMIT_MS since it was last ahead
+  var slowAt = null; // latestAt at the last of them
   var opened = false; // the frame it started on has been handed to a pass
   var behindSince = null;
   var waiters = [];
@@ -524,10 +530,28 @@ export function attachLookahead(video, opts) {
       if (behindSince === null) behindSince = now();
       stats.behindMs = Math.round(now() - behindSince);
       if (stats.behindMs > BEHIND_LIMIT_MS) {
-        lose('cannot keep ahead');
-        return;
+        var here = store.find(t);
+        if (here !== -1 && t > store.groups[here].end + 1) here = -1; // past all we hold
+        if (here === -1 || slow >= BEHIND_TRIES) {
+          lose('cannot keep ahead: ' + (here === -1 ? 'no bytes' : latestAt === null ? 'no frames' : 'slow'));
+          return;
+        }
+        // The picture is covered meanwhile. Start over from the playhead
+        // when that skips something or the decoder is stuck; redoing the
+        // group it is halfway through would only lose more time.
+        slow++;
+        stats.behindTries = (stats.behindTries || 0) + 1;
+        if (latestAt === slowAt || store.groups[here] !== group) jumped(t);
+        slowAt = latestAt;
+        behindSince = now();
       }
-    } else behindSince = null;
+    } else {
+      behindSince = null;
+      if (latestAt !== null && latestAt >= t + 1) {
+        slow = 0;
+        slowAt = null;
+      }
+    }
 
     var want = target();
     for (;;) {
@@ -589,6 +613,13 @@ export function attachLookahead(video, opts) {
     restart(video.currentTime);
     pump();
   }
+  // Paused before the first verdict's moment: nothing would lift the cover
+  // until they play again. Judge the frame they stopped on.
+  function onPause() {
+    if (gone || video.seeking || video.ended || opened || !o.unseen || !o.unseen()) return;
+    jumped(video.currentTime);
+    pump();
+  }
   function onLoad() {
     // Another stream on the same element: the caller attaches afresh.
     lose('new stream');
@@ -596,6 +627,7 @@ export function attachLookahead(video, opts) {
 
   var listeners = [
     ['seeking', onSeek],
+    ['pause', onPause],
     ['loadstart', onLoad],
     ['emptied', onLoad],
   ];
@@ -623,11 +655,13 @@ export function attachLookahead(video, opts) {
   // The newest scanned frame, as a bitmap the caller owns. Straight after
   // a seek there is none yet, so wait for it: judging the frame on screen
   // instead would key a verdict in the middle of the scan.
-  // THE FRAME A START LANDS ON IS JUDGED FIRST, off the <video> itself while
-  // the scan races ahead. Without it everything between there and the first
-  // scanned verdict was shown on nobody's word.
+  // PAUSED, THE FRAME ON SCREEN IS JUDGED FIRST, off the <video> itself: the
+  // playhead will not reach the first scanned verdict, and until it does the
+  // picture stays covered (shotSeen). Playing it does, in START_LEAD_S, and a
+  // pass spent on the frame a skip lands on only made the lasting lift wait
+  // for one more (old Redmi: 6.1s p50, and the cover came back 4 times in 10).
   function mayOpen() {
-    return !opened && !video.seeking && video.readyState >= 2;
+    return !opened && video.paused && !video.seeking && video.readyState >= 2;
   }
   function requestVerdictFrame() {
     if (gone) return Promise.resolve(null);
