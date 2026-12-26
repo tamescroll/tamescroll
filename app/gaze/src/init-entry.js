@@ -13,6 +13,7 @@
 // Architecture: docs/gaze-research.md §5/§6 (clean-room reproduction of
 // HaramBlur's *behaviour* — MutationObserver dispatch, frame-skip video
 // sampling — never its AGPL-3.0 source; see NOTICE / VISION.md).
+import { createSrcRewrite } from './src-rewrite.mjs';
 import * as dom from './dom.js';
 import { shouldRetry } from './image-retry.mjs';
 import { wantPersons, notePersons, resetPersonSkip, forcePersonLook, personsLive } from './person-skip.mjs';
@@ -1956,6 +1957,7 @@ if (
   // handle it. An already-loaded image is left alone -- changing the
   // attribute there would restart a load that has already finished.
   var CORS_SAFE_HOST = /(^|\.)(ytimg\.com|ggpht\.com|redd\.it|redditmedia\.com|twimg\.com|cdninstagram\.com)$/;
+  var srcRewrite = createSrcRewrite();
   function preflightCors(img) {
     try {
       if (img.crossOrigin || img.complete) return;
@@ -1963,12 +1965,15 @@ if (
       if (!src) return;
       var host = new URL(src, location.href).hostname;
       if (!CORS_SAFE_HOST.test(host)) return;
+      if (!srcRewrite.mayPreflight(img, src)) return;
       img.addEventListener(
         'error',
         function () {
           // CORS refused (or anything else): restore the plain load so
           // the user still sees his thumbnail.
           if (img.crossOrigin) {
+            // Before the src write: that write re-tags this image.
+            srcRewrite.noteRefused(img, src);
             img.removeAttribute('crossorigin');
             img.src = src;
           }
@@ -2025,6 +2030,7 @@ if (
       var side = Math.min(img.naturalWidth, img.naturalHeight);
       if (side >= IMAGE_MIN_FACE_SIZE) {
         if (imageSeen) imageSeen.add(img);
+        srcRewrite.noteQueued(img);
         if (side < IMAGE_MIN_SIZE && faceOnlyImgs) faceOnlyImgs.add(img);
         // blur-all: the Stage A sheet already blankets the image — no
         // pending class, the queue exists only for NSFW removal.
@@ -2071,6 +2077,16 @@ if (
     // every time YouTube rotates its promo mark.
     if (isIgnoredChrome(img)) {
       clearEl(img);
+      return;
+    }
+    // The page wrote the same url back over a picture already judged.
+    if (
+      srcRewrite.isNoop(
+        img,
+        imageSeen && imageSeen.has(img),
+        img.classList.contains(dom.PENDING_CLASS)
+      )
+    ) {
       return;
     }
     if (imageSeen) imageSeen.delete(img);
