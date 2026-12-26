@@ -1635,11 +1635,12 @@ test('REVOKE_SCORE: one read that sure covers a cleared person, a weaker one sti
     [{ ...obs(boxA, false, true), instant: true }], 250);
   const after = (against) => updatePersonTracks(cleared(), [{ ...obs(boxA, true, true), against }], 250)[0].state;
   assert.equal(cleared()[0].state, 'cleared');
-  assert.equal(after(0.9), 'cleared', 'ships off');
-  pt.setRevokeScore(0.7);
+  const ships = pt.REVOKE_SCORE;
+  assert.equal(after(ships), 'blurred');
+  assert.equal(after(ships - 0.1), 'cleared');
+  assert.equal(after(undefined), 'cleared');
+  pt.setRevokeScore(0);
   try {
-    assert.equal(after(0.9), 'blurred');
-    assert.equal(after(0.6), 'cleared');
-    assert.equal(after(undefined), 'cleared');
-  } finally { pt.setRevokeScore(0); }
+    assert.equal(after(0.9), 'cleared', '0 is off');
+  } finally { pt.setRevokeScore(ships); }
 });

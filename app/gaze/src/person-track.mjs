@@ -1934,8 +1934,12 @@ export var NULL_HOLD_PASSES = 1;
 export function setNullHoldPasses(v) { NULL_HOLD_PASSES = v; }
 
 // One certain opposite-gender read at or above this score revokes a clear on
-// its own; 0 = two in a row, always.
-export var REVOKE_SCORE = 0;
+// its own; 0 = two in a row, always. The two are there because gender reads
+// sway (owner, 2026-08-24); at 0.7 none did on the labelled windows (0 of
+// 1410 men read female, 0 of 975 women read male; at 0.6, 4 of one woman).
+// Replay, man user: missed women 5.0 -> 4.5 of 487.5s, false cover 150.5 ->
+// 151.5. Woman user unchanged.
+export var REVOKE_SCORE = 0.7;
 export function setRevokeScore(v) { REVOKE_SCORE = v; }
 
 export function setCoastPasses(v) {
