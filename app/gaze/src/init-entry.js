@@ -2284,8 +2284,8 @@ if (
     // (delay-presenter.locateCut, phase-m M4). Falls back to the sample's
     // own reading when the ring cannot say -- the 1096 behaviour, never
     // an earlier guess that could put a pre-cut verdict on the new side.
-    function locateCutMediaTime(gateFrom) {
-      var to = cutMediaTime();
+    function locateCutMediaTime(gateFrom, gateTo) {
+      var to = typeof gateTo === 'number' ? gateTo : cutMediaTime();
       var at = presenter && typeof gateFrom === 'number' ? presenter.locateCut(gateFrom, to) : null;
       if (typeof at === 'number') {
         bumpLife('cutLocated');
@@ -2881,6 +2881,12 @@ if (
     function gateTick(now) {
       if (now - lastGateAt < GATE_INTERVAL_MS) return;
       lastGateAt = now;
+      if (presenter && presenter.ahead) {
+        // The frames being judged are ahead of the one on screen, so their
+        // cuts are too.
+        gateAhead(now, false);
+        return;
+      }
       var gateFrom = prevGateMedia;
       prevGateMedia = presenter ? cutMediaTime() : null;
       try {
@@ -2889,46 +2895,56 @@ if (
           gateCanvas.width = sceneGate.GATE_SIZE;
           gateCanvas.height = sceneGate.GATE_SIZE;
         }
-        var cur = null;
-        if (presenter && presenter.ahead) {
-          // The frame being judged is ahead of the one on screen, so its
-          // cuts are too.
-          cur = presenter.gateLuma();
-          if (!cur) {
-            prevLuma = null;
-            sceneState = 'motion';
-            return;
-          }
-        } else {
-          var g = gateCanvas.getContext('2d', { willReadFrequently: true });
-          g.drawImage(video, 0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE);
-          var d = g.getImageData(0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE).data;
-          cur = sceneGate.lumaGrid(d, sceneGate.GATE_SIZE * sceneGate.GATE_SIZE);
-        }
-        if (prevLuma) {
-          var lumaDelta = sceneGate.meanAbsDelta(prevLuma, cur);
-          sceneState = sceneGate.classifyScene(lumaDelta);
-          // THE DELTA BEHIND EVERY CUT DECISION (S10). S6's critic asked
-          // for CUT_DELTA to move and was refused pending a count; S10
-          // measured the cost of being wrong -- 6 of 7 revoked clears sit
-          // within 0.21s of a cutDetected -- so the calibration question
-          // is now load-bearing. A histogram separates "these are real
-          // cuts" from "the threshold is picking up camera motion", and
-          // nothing has ever recorded the value.
-          try {
-            var dbgL = (window.__TS_GAZE_IDS = window.__TS_GAZE_IDS || {});
-            if (!dbgL.luma) dbgL.luma = [];
-            dbgL.luma.push(Math.round(lumaDelta * 10) / 10);
-            if (dbgL.luma.length > 600) dbgL.luma.shift();
-          } catch (e) {}
-        }
-        prevLuma = cur;
+        var g = gateCanvas.getContext('2d', { willReadFrequently: true });
+        g.drawImage(video, 0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE);
+        var d = g.getImageData(0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE).data;
+        noteLuma(sceneGate.lumaGrid(d, sceneGate.GATE_SIZE * sceneGate.GATE_SIZE));
       } catch (e) {
         // Tainted canvas: the gate goes inert ('motion' = no behaviour
         // change); the main path's own taint handling decides giveUp.
         sceneState = 'motion';
       }
-      if (sceneState === 'cut' && now - lastCutAt >= sceneGate.CUT_MIN_GAP_MS) {
+      if (sceneState === 'cut') onCut(now, gateFrom, null);
+    }
+    /** The look-ahead's samples come several at a time (lookahead.mjs),
+     * each compared with the one before it as if sampled singly. `all`
+     * reads up to the newest frame now, whatever the last read was. */
+    function gateAhead(now, all) {
+      var got = presenter.gateSamples(all);
+      for (var gi = 0; gi < got.length; gi++) {
+        var gateFrom = prevGateMedia;
+        prevGateMedia = got[gi].t;
+        noteLuma(got[gi].luma);
+        // CUT_MIN_GAP_MS is time between cuts, not between batches.
+        var at = now - (got[got.length - 1].t - got[gi].t) * 1000;
+        if (sceneState === 'cut') onCut(at, gateFrom, got[gi].t);
+      }
+    }
+    /** One gate sample: classify it against the one before. */
+    function noteLuma(cur) {
+      if (prevLuma) {
+        var lumaDelta = sceneGate.meanAbsDelta(prevLuma, cur);
+        sceneState = sceneGate.classifyScene(lumaDelta);
+        // THE DELTA BEHIND EVERY CUT DECISION (S10). S6's critic asked
+        // for CUT_DELTA to move and was refused pending a count; S10
+        // measured the cost of being wrong -- 6 of 7 revoked clears sit
+        // within 0.21s of a cutDetected -- so the calibration question
+        // is now load-bearing. A histogram separates "these are real
+        // cuts" from "the threshold is picking up camera motion", and
+        // nothing has ever recorded the value.
+        try {
+          var dbgL = (window.__TS_GAZE_IDS = window.__TS_GAZE_IDS || {});
+          if (!dbgL.luma) dbgL.luma = [];
+          dbgL.luma.push(Math.round(lumaDelta * 10) / 10);
+          if (dbgL.luma.length > 600) dbgL.luma.shift();
+        } catch (e) {}
+      } else {
+        sceneState = 'motion';
+      }
+      prevLuma = cur;
+    }
+    function onCut(now, gateFrom, gateTo) {
+      if (now - lastCutAt >= sceneGate.CUT_MIN_GAP_MS) {
         lastCutAt = now;
         // COUNT THE CUTS (S6 critic finding 2). Everything downstream of
         // this branch — demoteTracks, the forced verdict, both throttle
@@ -2941,7 +2957,7 @@ if (
         bumpLife('cutDetected');
         // The timeline must know a cut happened at THIS media time, or
         // boxesAt would carry the old shot's patches across it.
-        if (presenter) pushCut(timeline, locateCutMediaTime(gateFrom));
+        if (presenter) pushCut(timeline, locateCutMediaTime(gateFrom, gateTo));
         // A cut is where new people appear: bypass the interval AND
         // force the next pass to re-read gender, not just positions.
         lastSample = 0;
@@ -4278,6 +4294,9 @@ if (
         }
       }
       inputYields = 0;
+      // A cut the gate has not read yet would hand this pass the old shot's
+      // tracks, and then drop the pass halfway when it was noticed.
+      if (presenter && presenter.ahead) gateAhead(now, true);
       lastSample = now;
       sampling = true;
       var myEpoch = passEpoch;

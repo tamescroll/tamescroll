@@ -199,7 +199,8 @@ test('init-entry: the pass, the gate, the crops and the cut all read the scanned
   // The delay line is left, cover first, once the stream has turned up.
   assert.match(src, /presenter && !presenter\.ahead &&\s*aheadPossible\(\) && mediaFeed\.has\(video\)[\s\S]{0,200}delayDetach\(\);\s*coverVideo\(\);\s*delayAttach\(\);/);
   assert.match(src, /lateAttachPending && !awaitingStream\(\)/);
-  assert.match(src, /if \(presenter && presenter\.ahead\) \{[\s\S]{0,200}cur = presenter\.gateLuma\(\);/);
+  assert.match(src, /if \(presenter && presenter\.ahead\) \{[\s\S]{0,200}gateAhead\(now, false\);\s*return;/);
+  assert.match(src, /gateAhead\(now, true\);\s*lastSample = now;\s*sampling = true;\s*var myEpoch = passEpoch;/);
   assert.match(src, /presenter\.ahead && presenter\.regionSource\(\)\) \|\| video/);
   assert.match(src, /presenter\.ahead && typeof newest === 'number'\) return newest;/);
 });
@@ -229,4 +230,41 @@ test('a pass goes to the CPU only once the lead can absorb it', async () => {
   assert.equal(la.passThreads(la.CPU_MIN_LEAD_MS - 1), 0);
   assert.equal(la.passThreads(la.CPU_MIN_LEAD_MS), la.LOOKAHEAD_CPU);
   assert.ok(la.LEAD_MS > la.CPU_MIN_LEAD_MS, 'or no pass would ever qualify');
+});
+
+test('gate: one readback serves every frame since the last, sampled at the calibrated spacing', async () => {
+  // A canvas that remembers which frame was drawn in which cell.
+  const cells = new Map();
+  let reads = 0;
+  const side = 256;
+  const ctx = {
+    drawImage: (f, x, y) => cells.set(x + ',' + y, f.timestamp / 1e6),
+    getImageData: () => {
+      reads++;
+      const data = new Uint8ClampedArray(side * side * 4);
+      for (const [k, t] of cells) {
+        const [x, y] = k.split(',').map(Number);
+        for (let r = 0; r < 16; r++) data.fill(t < 0.55 ? 20 : 220, ((y + r) * side + x) * 4, ((y + r) * side + x + 16) * 4);
+      }
+      return { data };
+    },
+  };
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  try {
+    const g = rig();
+    await settle();
+    for (let i = 0; i < 12; i++) { g.step(200); await settle(); }
+    const got = g.la.gateSamples();
+    assert.equal(reads, 1);
+    assert.ok(got.length > 4, 'frames: ' + got.length);
+    for (let i = 1; i < got.length; i++) assert.ok(got[i].t - got[i - 1].t >= 0.09);
+    for (const s of got) assert.equal(s.luma[0], s.t < 0.55 ? 20 : 220, 'cell of ' + s.t);
+    assert.deepEqual(g.la.gateSamples(), [], 'too soon for another readback');
+    const cut = g.la.locateCut(got[0].t, got[got.length - 1].t);
+    assert.ok(cut >= 0.55 && cut < 0.7, 'cut at ' + cut);
+    assert.equal(reads, 1, 'locating the cut reads nothing again');
+    g.la.detach();
+  } finally {
+    delete globalThis.document;
+  }
 });

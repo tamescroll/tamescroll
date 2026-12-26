@@ -79,7 +79,15 @@ var GROW = 1;
 // keeps a canvas under ~128x128 off the GPU, and drawing a hardware
 // frame to a CPU canvas is a full-frame readback, thirty times a second.
 var ATLAS_SIDE = 16;
-var ATLAS = 32;
+var ATLAS = 64;
+// ONE READBACK, MANY FRAMES. Reading that canvas makes the page wait for
+// the GPU, and the cost is the wait, not the bytes: once per scene-gate
+// sample (10 a second) it was 15% of the old Redmi's main thread. The lead
+// makes a cut noticed a quarter second later free, so the whole canvas is
+// read this often and every frame since the last read comes out of it.
+export var GATE_READ_MS = 300;
+// The spacing CUT_DELTA was calibrated at, kept in media time.
+export var GATE_STEP_S = 0.1;
 
 // ---- the store: groups of pictures by time -------------------------------
 
@@ -231,7 +239,7 @@ export function attachLookahead(video, opts) {
 
   var store = entry.store;
   var lead = Math.max(0.2, (o.leadMs > 0 ? o.leadMs : LEAD_MS) / 1000);
-  var stats = { decoded: 0, kept: 0, resets: 0, errors: [], maxQueue: 0, behindMs: 0 };
+  var stats = { decoded: 0, kept: 0, resets: 0, errors: [], maxQueue: 0, behindMs: 0, reads: 0 };
   var decoder = null;
   var configId = null; // of the config the decoder holds
   var configuring = false;
@@ -260,7 +268,9 @@ export function attachLookahead(video, opts) {
   // or a cut has to be placed on its exact frame.
   var atlas = null;
   var actx = null;
-  var slots = []; // {t, x, y}
+  var slots = []; // {t, x, y, luma: null until read}
+  var gateReadAt = null;
+  var gateT = null; // media time of the last sample handed to the gate
   var nextSlot = 0;
   function remember(frame, t) {
     try {
@@ -276,14 +286,29 @@ export function attachLookahead(video, opts) {
       var x = (n % ATLAS_SIDE) * GATE_SIZE;
       var y = Math.floor(n / ATLAS_SIDE) * GATE_SIZE;
       actx.drawImage(frame, x, y, GATE_SIZE, GATE_SIZE);
-      slots.push({ t: t, x: x, y: y });
+      slots.push({ t: t, x: x, y: y, luma: null });
       if (slots.length > ATLAS) slots.shift();
     } catch (e) {
       note('atlas', e);
     }
   }
-  function lumaAt(slot) {
-    return lumaGrid(actx.getImageData(slot.x, slot.y, GATE_SIZE, GATE_SIZE).data, GATE_SIZE * GATE_SIZE);
+  function readSlots() {
+    var side = GATE_SIZE * ATLAS_SIDE;
+    var px = null;
+    for (var i = 0; i < slots.length; i++) {
+      var s = slots[i];
+      if (s.luma) continue;
+      if (!px) {
+        px = actx.getImageData(0, 0, side, side).data;
+        stats.reads++;
+      }
+      var cell = new Uint8ClampedArray(GATE_SIZE * GATE_SIZE * 4);
+      for (var row = 0; row < GATE_SIZE; row++) {
+        var at = ((s.y + row) * side + s.x) * 4;
+        cell.set(px.subarray(at, at + GATE_SIZE * 4), row * GATE_SIZE * 4);
+      }
+      s.luma = lumaGrid(cell, GATE_SIZE * GATE_SIZE);
+    }
   }
 
   function closeFrame(f) {
@@ -397,6 +422,7 @@ export function attachLookahead(video, opts) {
     latest = null;
     latestAt = null;
     slots = [];
+    gateT = null;
     from = t;
     ahead = 0.1;
     behindSince = null;
@@ -598,15 +624,28 @@ export function attachLookahead(video, opts) {
     regionSource: function () {
       return held;
     },
-    /** The scene gate's sample: the newest scanned frame's 16x16 luma. */
-    gateLuma: function () {
-      if (!slots.length) return null;
+    /** The scene gate's samples since the last call, oldest first:
+     * [{t, luma}], GATE_STEP_S apart. Empty between readbacks unless
+     * `all`, which reads now and ends on the newest frame. */
+    gateSamples: function (all) {
+      var at = now();
+      if (!slots.length || (!all && gateReadAt !== null && at - gateReadAt < GATE_READ_MS)) return [];
+      gateReadAt = at;
       try {
-        return lumaAt(slots[slots.length - 1]);
+        readSlots();
       } catch (e) {
         note('gate', e);
-        return null;
+        return [];
       }
+      var out = [];
+      for (var i = 0; i < slots.length; i++) {
+        if (gateT !== null && slots[i].t <= gateT) continue;
+        var last = all && i === slots.length - 1;
+        if (gateT !== null && !last && slots[i].t < gateT + GATE_STEP_S - 0.005) continue;
+        gateT = slots[i].t;
+        out.push({ t: gateT, luma: slots[i].luma });
+      }
+      return out;
     },
     /** The first frame of the new shot in (from, to], as delay-presenter. */
     locateCut: function (fromT, toT, minDelta) {
@@ -614,10 +653,11 @@ export function attachLookahead(video, opts) {
         var best = null;
         var bestDelta = typeof minDelta === 'number' ? minDelta : CUT_DELTA / 2;
         var prev = null;
+        readSlots();
         for (var i = 0; i < slots.length; i++) {
           if (slots[i].t > toT + 1e-4) break;
           if (i + 1 < slots.length && slots[i + 1].t <= fromT) continue;
-          var l = lumaAt(slots[i]);
+          var l = slots[i].luma;
           if (prev && slots[i].t > fromT) {
             var d = meanAbsDelta(prev, l);
             if (d >= bestDelta) {
@@ -644,6 +684,7 @@ export function attachLookahead(video, opts) {
         kept: stats.kept,
         resets: stats.resets,
         maxQueue: stats.maxQueue,
+        reads: stats.reads,
         behindMs: stats.behindMs,
         leadMs: latestAt === null ? null : Math.round((latestAt - video.currentTime) * 1000),
         storeMb: Math.round(store.bytes() / 104857.6) / 10,
