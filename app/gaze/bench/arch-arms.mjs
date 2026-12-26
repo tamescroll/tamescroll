@@ -188,13 +188,14 @@ export const thinFrames = (win, e) => ({ ...win, frames: win.frames.map((fr, i) 
  *
  * MOVED at finding 56 (2026-12-26): REVOKE_SCORE 0 -> 0.7. Old triple, and
  * what the dial at 0 still gives: man 13.5/115.5/439.0, woman
- * 15.0/180.0/522.5. DEDUPE_COVER 0 -> 2 moves nothing here.
+ * 15.0/180.0/522.5. DEDUPE_COVER 0 -> 3: man phantom
+ * 440.0 -> 442.0, nothing else.
  */
 export const CONTROL = {
-  config: 'PTRACK_IOU_MIN 0.15, CUT_DELTA 60, PTRACK_ASSIGN optimal, PTRACK_MIN_COAST_PASSES 1.75, REVOKE_SCORE 0.7, DEDUPE_COVER 2',
+  config: 'PTRACK_IOU_MIN 0.15, CUT_DELTA 60, PTRACK_ASSIGN optimal, PTRACK_MIN_COAST_PASSES 1.75, REVOKE_SCORE 0.7, DEDUPE_COVER 3',
   since: 1170,
   regime: 'his-regime.json (derived HIS_EFFZOOM/K_HIS, phase-i I1)',
-  man: { exposureS: 12.5, falseCoverS: 116.5, phantomS: 440.0 },
+  man: { exposureS: 12.5, falseCoverS: 116.5, phantomS: 442.0 },
   woman: { exposureS: 13.5, falseCoverS: 180.0, phantomS: 526.5 },
 };
 

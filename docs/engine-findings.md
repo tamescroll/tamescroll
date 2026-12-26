@@ -6143,6 +6143,7 @@ men, 0 of 975 women), so one is enough there.
     build 1164, old gate      16.0                 13.0              217.5          4.3%
     build 1166, spike          8.5                 21.0              200.5          4.4%
     build 1168, + REVOKE      10.0, 14.5           21.0, 8.5         196.0, 181.0   3.0, 3.7%
+    build 1170, + DEDUPE 2    10.0                 14.0              186.5          2.8%
 
 Runs of one build differ by 2 to 4.5s of women and 5 to 12s of children, so
 the phone does not rank these builds; the replay, on identical input, does.
@@ -6150,14 +6151,23 @@ What it does show is all of them (1.7-3.3%) well under the delay line (6.9%).
 
 **DEDUPE_COVER.** The longest miss in every run was a woman close beside a
 man: `dedupeObservations` took the two for one human and kept his larger box,
-so her read was thrown away. Mode 2 keeps both when hers is certain. On the
-passes recorded in the two 1168 runs, missed women 7.0 -> 3.5s and 9.0 ->
-5.0s, false cover +4.0 and +4.5s; one scene carries all of it. An unsure read
-of hers is still lost (modes 1 and 3 keep it, for up to 50s more false cover).
+so her read was thrown away. Recorded passes of four phone runs, man user,
+summed change against today's merge:
 
-**The cover.** On 1167 and 1168: no fallback in 18 openings, no unjudged
-frame shown in 30 skips. First lift after a skip 3.7-4.9s p50. At 2x the old
-Redmi drops far more frames than without blur (30% against 7%, roughly).
+    mode                                   missed women   false cover
+    1 keep both, any covering read         -13.5          +88.0
+    2 keep both, certain covering read      -7.5           +8.5
+    3 the covering read wins, any  SHIP    -15.5          +64.0
+
+Mode 2 was built and run first (1170): 10.0s of women missed, 5.5 of them that
+same scene, where no read of her was certain. So mode 3, about 16s of false
+cover a run, on the owner's word that a missed woman matters most. One scene
+carries nearly all of the gain. In it her patch was also cut short on his side
+at 742s, probably `clampBodies`; not traced.
+
+**The cover.** On 1167, 1168 and 1170: no fallback in 24 openings, no
+unjudged frame shown in 40 skips. First lift after a skip 3.7-4.9s p50; paused
+after one, about 2s. At 2x the old Redmi drops 17% of frames, 7% without blur.
 
 **Tried and dropped.** Clearing somebody on later verdicts exposed people.
 `HINDSIGHT_COVER_MS` 1500 bought 1.5s with the old gate and nothing with the

@@ -754,10 +754,10 @@ export function sameHuman(a, b) {
 // and the other covers:
 //   0 merge them, as always      1 keep both      2 keep both only if the
 //   covering read is certain     3, 4 as 1 and 2, but keep the covering one
-// Recorded passes of two phone runs, man user: missed women 7.0 -> 3.5s and
-// 9.0 -> 5.0s, false cover +4 and +4.5s (finding 56). 1 and 3 also catch her
-// when her read is unsure, for up to 50s of false cover in one run.
-export var DEDUPE_COVER = 2;
+// Recorded passes of four phone runs, man user, missed women / false cover:
+// 1 -13.5/+88.0s, 2 -7.5/+8.5, 3 -15.5/+64.0 (finding 56). 2 did nothing in
+// two of the four: beside him she is often read, but never surely.
+export var DEDUPE_COVER = 3;
 export function setDedupeCover(v) { DEDUPE_COVER = v; }
 function clears(o) {
   return !o.positionOnly && !o.flagged && !!o.certain;
