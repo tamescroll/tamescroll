@@ -36,6 +36,8 @@ export function setLookahead(v) {
 // and hundreds of presented frames ran past it onto a held box.
 export var LEAD_MS = 2500;
 
+// 426x240 and under.
+var SMALL_PX = 432 * 256;
 var MAX_QUEUE = 4;
 var PUMP_MS = 50;
 // Compressed bytes kept per stream; past it the farthest-ahead groups go.
@@ -307,8 +309,10 @@ export function attachLookahead(video, opts) {
     decoder = null;
   }
 
-  // HARDWARE OR NOTHING. A software decoder would run beside the page's
-  // own on the same few cores, which is the lag this exists to remove.
+  // HARDWARE, EXCEPT WHERE THERE IS NONE TO HAVE. A software decoder would
+  // run beside the page's own on the same few cores, which is the lag this
+  // exists to remove. Below 360p browsers decline the hardware decoder on
+  // purpose, and that few pixels is cheap to decode.
   function configure(cfg) {
     configuring = true;
     var c = { codec: cfg.codec, hardwareAcceleration: 'prefer-hardware', optimizeForLatency: true };
@@ -317,10 +321,16 @@ export function attachLookahead(video, opts) {
       c.codedWidth = cfg.width;
       c.codedHeight = cfg.height;
     }
+    var small = cfg.width > 0 && cfg.height > 0 && cfg.width * cfg.height <= SMALL_PX;
     if (o.anyDecoder) delete c.hardwareAcceleration;
     var gen = epoch;
     Promise.resolve()
       .then(function () {
+        return Decoder.isConfigSupported(c);
+      })
+      .then(function (r) {
+        if ((r && r.supported) || !small || !c.hardwareAcceleration) return r;
+        delete c.hardwareAcceleration;
         return Decoder.isConfigSupported(c);
       })
       .then(

@@ -126,11 +126,12 @@ function rig(opts) {
   const lost = [];
   class Decoder {
     constructor(cb) { this.cb = cb; this.decodeQueueSize = 0; }
-    static isConfigSupported(c) { Decoder.asked = c; return Promise.resolve({ supported: opts?.supported !== false }); }
+    static isConfigSupported(c) { Decoder.asked = { ...c }; return Promise.resolve({ supported: opts?.supports ? opts.supports(c) : true }); }
     configure() {}
     decode(c) { fed.push(c.timestamp / 1e6); this.cb.output({ timestamp: c.timestamp, close() {} }); }
     close() {}
   }
+  if (opts?.size) for (const gr of feed.find(video).store.groups) Object.assign(gr.config, opts.size);
   const la = attachLookahead(video, {
     feed, leadMs: 1000, Decoder, Chunk: function (i) { Object.assign(this, i); },
     now: () => clock, onLost: (w) => lost.push(w),
@@ -151,8 +152,21 @@ test('scan: hardware only, starts at the playhead, never past the lead', async (
   assert.deepEqual(Object.keys(g.heard), []);
 });
 
+test('scan: a small stream may use the software decoder, a larger one may not', async () => {
+  const software = (c) => !c.hardwareAcceleration;
+  const small = rig({ supports: software, size: { width: 426, height: 240 } });
+  await settle();
+  assert.deepEqual(small.lost, []);
+  assert.ok(small.fed.length > 0);
+  small.la.detach();
+  const big = rig({ supports: software, size: { width: 640, height: 360 } });
+  await settle();
+  assert.equal(big.lost.length, 1);
+  assert.equal(big.fed.length, 0);
+});
+
 test('scan: no hardware decoder means no scan, said once', async () => {
-  const g = rig({ supported: false });
+  const g = rig({ supports: () => false });
   await settle();
   assert.equal(g.lost.length, 1);
   assert.match(g.lost[0], /no hardware decoder/);

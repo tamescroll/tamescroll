@@ -2335,6 +2335,9 @@ if (
             // try on its first verdict; anything else goes to the delay
             // line, cover first.
             bumpLife(why === 'new stream' ? 'lookaheadStream' : 'lookaheadLost');
+            try {
+              window.__TS_LOOKAHEAD_WHY = String(why).slice(0, 90);
+            } catch (e) {}
             if (presenter !== p) return;
             delayDetach();
             if (why === 'new stream') {
