@@ -61,6 +61,10 @@ export function passThreads(leadMs) {
   return leadMs >= CPU_MIN_LEAD_MS ? LOOKAHEAD_CPU : 0;
 }
 
+// The fastest the player goes. The scan's lead is LEAD at whatever rate, so
+// this many times that much media time.
+export var MAX_RATE = 3;
+
 // 426x240 and under.
 var SMALL_PX = 432 * 256;
 var MAX_QUEUE = 4;
@@ -279,6 +283,7 @@ export function attachLookahead(video, opts) {
   var ahead = 0; // seconds of lead earned so far, up to `lead`
   var pumpedAt = null;
   var startedAt = null; // still racing to START_LEAD_S since then
+  var opened = false; // the frame it started on has been handed to a pass
   var behindSince = null;
   var waiters = [];
   var timer = null;
@@ -455,7 +460,18 @@ export function attachLookahead(video, opts) {
     from = t;
     ahead = Math.min(lead, START_LEAD_S);
     startedAt = now();
+    opened = false;
+    // The last verdict frame is from before the jump: no crop may come from it.
+    closeFrame(held);
+    held = null;
     behindSince = null;
+  }
+
+  // A jump no seek event announced: the caller's tracks and verdicts are
+  // about somewhere else.
+  function jumped(t) {
+    restart(t);
+    if (o.onJump) o.onJump();
   }
 
   function starting() {
@@ -485,12 +501,16 @@ export function attachLookahead(video, opts) {
     if (video.seeking) return;
     if (from === null) restart(t);
     // A jump the seek events did not announce.
-    if (t < from - 0.5 || (latestAt !== null && latestAt > t + lead * (video.playbackRate || 1) + 3)) restart(t);
+    // Measured against the fastest rate, not this one: slowing from 2x
+    // leaves the scan nine seconds ahead, and that is no jump.
+    if (t < from - 0.5 || (latestAt !== null && latestAt > t + lead * MAX_RATE + 3)) jumped(t);
     store.prune(Math.min(t, group ? group.start : t));
 
     // Behind the playhead (or nothing decoded at all, because these bytes
     // were never seen): what comes out now has already been shown.
-    if ((latestAt === null || latestAt < t) && !video.paused) {
+    // Hidden, this timer barely runs, and nobody is watching.
+    var hidden = typeof document !== 'undefined' && document.hidden;
+    if ((latestAt === null || latestAt < t) && !video.paused && !hidden) {
       if (behindSince === null) behindSince = now();
       stats.behindMs = Math.round(now() - behindSince);
       if (stats.behindMs > BEHIND_LIMIT_MS) {
@@ -593,8 +613,18 @@ export function attachLookahead(video, opts) {
   // The newest scanned frame, as a bitmap the caller owns. Straight after
   // a seek there is none yet, so wait for it: judging the frame on screen
   // instead would key a verdict in the middle of the scan.
+  // THE FRAME A START LANDS ON IS JUDGED FIRST, off the <video> itself while
+  // the scan races ahead. Without it everything between there and the first
+  // scanned verdict was shown on nobody's word.
+  function mayOpen() {
+    return !opened && !video.seeking && video.readyState >= 2;
+  }
   function requestVerdictFrame() {
     if (gone) return Promise.resolve(null);
+    if (starting() && mayOpen()) {
+      opened = true;
+      return copies(video, video.currentTime);
+    }
     if (!latest) {
       return new Promise(function (resolve) {
         var done = false;
@@ -608,20 +638,23 @@ export function attachLookahead(video, opts) {
         waiters.push(go);
       });
     }
-    var t = latestAt;
+    return copies(latest, latestAt);
+  }
+  function copies(src, t) {
     var both;
+    var run = epoch;
     try {
       // Two copies: the pass consumes one, and the per-person crops that
       // follow it are cut from the other -- never from the <video>, which
       // is showing a frame from a second and a half earlier.
-      both = Promise.all([createImageBitmap(latest), createImageBitmap(latest)]);
+      both = Promise.all([createImageBitmap(src), createImageBitmap(src)]);
     } catch (e) {
       note('bitmap', e);
       return Promise.resolve(null);
     }
     return both.then(
       function (b) {
-        if (gone) {
+        if (gone || run !== epoch) {
           b[0].close();
           b[1].close();
           return null;
@@ -657,8 +690,11 @@ export function attachLookahead(video, opts) {
       if (latestAt === null) return 0;
       return ((latestAt - video.currentTime) * 1000) / (video.playbackRate || 1);
     },
-    /** Just (re)started and not yet far enough ahead to judge. */
-    starting: starting,
+    /** Just (re)started, the frame it landed on is being judged, and the
+     * scan is not yet far enough ahead for the next pass. */
+    starting: function () {
+      return starting() && !mayOpen();
+    },
     requestVerdictFrame: requestVerdictFrame,
     /** What a re-crop of the last verdict frame must be cut from. */
     regionSource: function () {

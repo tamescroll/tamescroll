@@ -5,7 +5,7 @@
 // verbatim (rule 4's cut case).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstVerdictPastCut, setHindsightCoverMs, HINDSIGHT_COVER_MS,
+import { shotSeen, setHindsightCoverMs, HINDSIGHT_COVER_MS,
   makeTimeline,
   LATE_HOLD_MS,
   LOOKAHEAD_MS,
@@ -376,12 +376,18 @@ test('hindsight cover: a cleared track is covered ahead of a certain opposite re
   } finally { setHindsightCoverMs(0); }
 });
 
-test('a first verdict behind a cut says nothing about the shot on screen', () => {
+test('a shot no verdict fell in is not "nobody there"', () => {
   const tl = makeTimeline(6500);
-  assert.equal(firstVerdictPastCut(tl, 10), false, 'nothing judged is the caller\'s own case');
-  pushCut(tl, 11);
-  pushSnapshot(tl, 13, []);
-  assert.equal(firstVerdictPastCut(tl, 10), true);
-  assert.equal(firstVerdictPastCut(tl, 11), false, 'the cut frame is the new shot');
-  assert.equal(firstVerdictPastCut(tl, 13.5), false);
+  assert.equal(shotSeen(tl, 10), false);
+  pushSnapshot(tl, 11, []);
+  assert.equal(shotSeen(tl, 10), false, 'whoever leaves before the first verdict is in no verdict');
+  assert.equal(shotSeen(tl, 11.5), true);
+  pushCut(tl, 12);
+  assert.equal(shotSeen(tl, 12.2), false, 'a new shot, nothing after it yet');
+  pushSnapshot(tl, 14, []);
+  assert.equal(shotSeen(tl, 12.2), true);
+  pushCut(tl, 13);
+  assert.deepEqual(boxesAt(tl, 12.5), [], 'what makes it dangerous');
+  assert.equal(shotSeen(tl, 12.5), false, 'a cut on both sides and no verdict between');
+  assert.equal(shotSeen(tl, 13), true);
 });

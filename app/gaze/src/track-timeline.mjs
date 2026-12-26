@@ -492,15 +492,19 @@ export function boxesAt(tl, mediaTime) {
 }
 
 /**
- * True when nothing at or before mediaTime has been judged and a cut lies
- * before the first snapshot: that verdict is about another shot, and says
- * nothing about this one.
+ * May mediaTime be shown on what this timeline knows? False when nothing at
+ * or before it was judged (whoever leaves before the first verdict is in no
+ * verdict), and when a cut lies on both sides of it with no verdict between:
+ * that whole shot was never looked at, and boxesAt answers "nobody".
  * @param {ReturnType<typeof makeTimeline>} tl
  * @param {number} mediaTime
  */
-export function firstVerdictPastCut(tl, mediaTime) {
-  var first = tl.snapshots[0];
-  return !!first && first.mediaTime > mediaTime && cutBetween(tl, mediaTime, first.mediaTime);
+export function shotSeen(tl, mediaTime) {
+  var A = findA(tl, mediaTime);
+  if (!A) return false;
+  if (!cutBetween(tl, A.mediaTime, mediaTime)) return true;
+  var B = findB(tl, mediaTime);
+  return !!B && !cutBetween(tl, mediaTime, B.mediaTime);
 }
 
 /**

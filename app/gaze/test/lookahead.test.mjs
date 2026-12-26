@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS, START_WAIT_MS } from '../src/lookahead.mjs';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS, MAX_RATE, START_WAIT_MS } from '../src/lookahead.mjs';
 
 const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
 const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
@@ -134,7 +134,7 @@ function rig(opts) {
   if (opts?.size) for (const gr of feed.find(video).store.groups) Object.assign(gr.config, opts.size);
   const la = attachLookahead(video, {
     feed, leadMs: opts?.leadMs || 1000, Decoder, Chunk: function (i) { Object.assign(this, i); },
-    now: () => clock, onLost: (w) => lost.push(w),
+    now: () => clock, onLost: (w) => lost.push(w), onJump: opts?.onJump,
   });
   return { la, video, heard, fed, lost, send, rec, Decoder, step: (ms) => { clock += ms; } };
 }
@@ -279,9 +279,9 @@ test('init-entry: with the look-ahead on, a frame no verdict has reached is cove
   assert.match(src, /lateCover && presenter && presenter\.ahead && videoRegion\.rendering\(video\)\) return false;\s*return !lateCoverHolds\(\);/);
   assert.match(src, /if \(passMayLift\(\)\) uncoverVideo\(\);\s*videoRegion\.clear\(video\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) lateCover = true;/);
-  assert.match(src, /firstVerdictPastCut\(timeline, video\.currentTime\)\)\s*\) return true;/);
+  assert.match(src, /!shotSeen\(timeline, video\.currentTime\)\)\s*\) return true;/);
   // No pass before the scan is where a start wants it.
-  assert.match(src, /gateTick\(now\);\s*if \(presenter && presenter\.ahead && presenter\.starting\(\)\) return;/);
+  assert.match(src, /gateTick\(now\);\s*if \(presenter && presenter\.ahead\) \{\s*if \(video\.seeking \|\| presenter\.starting\(\)\) return;/);
   // A cut past the frame being judged must not throw that pass away.
   assert.match(src, /if \(sampling && \(lateCover \|\| presenter\.leadMs\(\) >= CPU_MIN_LEAD_MS\)\) return;\s*gateAhead\(now, false\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) coverVideo\(\);\s*sampleOnce\(\);/);
@@ -312,4 +312,63 @@ test('a start waits for the scan to be ahead, but not for ever', async () => {
   await settle();
   assert.equal(g.la.starting(), false);
   g.la.detach();
+});
+
+test('slowing down from 2x is not a jump, and a real unannounced jump says so', async () => {
+  let jumps = 0;
+  const g = rig({ onJump: () => { jumps++; } });
+  g.video.playbackRate = 2;
+  await settle();
+  for (let i = 0; i < 6; i++) { g.step(200); await settle(); }
+  const at = g.la.newestMediaTime();
+  g.video.playbackRate = 1;
+  await settle();
+  assert.equal(g.la.newestMediaTime(), at, 'the scan stands and waits');
+  assert.equal(jumps, 0);
+  g.video.currentTime = 2.5;
+  g.heard.seeking();
+  await settle();
+  g.video.currentTime = 0.5;
+  await settle();
+  assert.equal(jumps, 1);
+  g.la.detach();
+});
+
+test('the frame a start lands on is judged at once, and no crop outlives a seek', async () => {
+  let made = 0;
+  globalThis.createImageBitmap = (src) => Promise.resolve({ src, n: ++made, close() {} });
+  try {
+    const g = rig({ leadMs: 4500 });
+    g.video.readyState = 4;
+    g.video.currentTime = 1;
+    g.heard.seeking();
+    await settle();
+    assert.equal(g.la.starting(), false, 'one pass may run before the scan is ahead');
+    const first = await g.la.requestVerdictFrame();
+    assert.equal(first.mediaTime, 1);
+    assert.equal(first.bitmap.src, g.video);
+    assert.equal(g.la.regionSource().src, g.video, 'and its crops are its own');
+    assert.equal(g.la.starting(), true, 'the next one waits');
+    g.heard.seeking();
+    assert.equal(g.la.regionSource(), null);
+    g.la.detach();
+  } finally { delete globalThis.createImageBitmap; }
+});
+
+test('init-entry: nothing unjudged is shown at an attach, in a seek, at 2x or after a loss', () => {
+  const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8').replace(/\r/g, '');
+  const fn = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n    }\n', i)); };
+  assert.ok(MAX_RATE >= 2);
+  assert.match(fn('keepMs'), /LEAD_MS \* MAX_RATE/);
+  // The attach covers and starts the loop that keeps asking.
+  assert.match(fn('delayAttach'), /if \(presenter\.ahead\) \{[\s\S]*?coverVideo\(\);\s*videoRegion\.setTracks\(video, \[\]\);\s*\}/);
+  assert.match(fn('delayAttach'), /delayDetach\(\);\s*\/\/[^\n]*\n\s*passEpoch\+\+;/);
+  assert.match(fn('delayAttach'), /> AHEAD_HOLD_MS \|\| !shotSeen\(timeline, m\)/);
+  for (const s of ['videoTracks = \\[\\]', 'resetTimeline\\(timeline\\)', 'passEpoch\\+\\+', 'lateCover = true', 'coverVideo\\(\\)'])
+    assert.match(fn('aheadJump'), new RegExp(s));
+  assert.match(src, /addEventListener\('seeking', function \(\) \{\s*if \(!failed && !dead\) aheadJump\(\);/);
+  // The gap between cuts is kept in media time, the same frame is not read twice.
+  assert.match(fn('gateAhead'), /\(got\[gi\]\.t - lastCutMedia\) \* 1000 < sceneGate\.CUT_MIN_GAP_MS/);
+  assert.match(src, /judgedAt !== null && presenter\.newestMediaTime\(\) === judgedAt\) return;/);
+  assert.match(fn('cropPersonPixels'), /passScanned && presenter && presenter\.ahead/);
 });

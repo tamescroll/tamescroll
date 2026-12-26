@@ -126,11 +126,11 @@ import * as delayCore from './delay-core.mjs';
 import { playerBlurWanted, isPhoneUa, playerSwitchShown } from './player-switch.mjs';
 import { attachDelay } from './delay-presenter.mjs';
 import { attachDelayGl, PRESENTER_GL } from './gl-presenter.mjs';
-import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, coverHolds, CPU_MIN_LEAD_MS, passThreads } from './lookahead.mjs';
+import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, coverHolds, CPU_MIN_LEAD_MS, MAX_RATE, passThreads } from './lookahead.mjs';
 import * as perf from './perf.mjs';
 import { needsGenderWait, wantsGenderPreload, mustRejudgeWithNsfw } from './gender-wait.mjs';
 import * as codecProbe from './codec-probe.mjs';
-import { makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, firstVerdictPastCut, latestSnapshot } from './track-timeline.mjs';
+import { makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, shotSeen, latestSnapshot } from './track-timeline.mjs';
 
 // Which tfjs backend the in-page pipeline got (webgl or cpu). Read by
 // the iOS CI probe, where the worker cannot start and the page does the
@@ -2262,6 +2262,8 @@ if (
     // Media time of the frame the pass in flight was judged on
     // (verdictBusy serialises passes, so one slot is enough).
     var passMediaTime = 0;
+    // ...and whether the presenter handed it over, or it is the live frame.
+    var passScanned = false;
     // THE CUT IS KEYED AT THE FRAME THAT SHOWED IT. The scene gate samples
     // the LIVE video -- the newest rVFC frame the presenter's ring just
     // captured -- while every pass is keyed at its frame's mediaTime. Keyed
@@ -2307,7 +2309,7 @@ if (
       if (
         presenter && presenter.ahead &&
         (coverHolds(newest ? newest.mediaTime : null, video.currentTime, video.duration) ||
-          firstVerdictPastCut(timeline, video.currentTime))
+          !shotSeen(timeline, video.currentTime))
       ) return true;
       lateCover = false;
       return false;
@@ -2319,6 +2321,31 @@ if (
       if (lateCover && presenter && presenter.ahead && videoRegion.rendering(video)) return false;
       return !lateCoverHolds();
     }
+    // Everything held is about a moment that is not coming: the look-ahead's
+    // tracks, verdicts and cuts go, and the picture is covered until there
+    // are new ones. On `seeking`, not `seeked`: the clock has jumped already
+    // while the old picture is still up.
+    function aheadJump() {
+      if (!presenter || !presenter.ahead) return;
+      videoTracks = [];
+      heldPersons = [];
+      resetTimeline(timeline);
+      prevLuma = null;
+      prevGateMedia = null;
+      lastCutMedia = null;
+      judgedAt = null;
+      lastSample = 0;
+      lastZoomAt = 0;
+      passEpoch++;
+      lateCover = true;
+      coverVideo();
+    }
+    // The newest verdict may stand in for a frame past it for this long.
+    // The delay line holds longer (LATE_HOLD_MS); behind the look-ahead a
+    // verdict that late means the passes have stopped.
+    var AHEAD_HOLD_MS = 1000;
+    // Media time of the last frame whose verdict was kept.
+    var judgedAt = null;
     function delayWanted() {
       return isPlayer && useRegionVideo && !feedPreview() && delayCore.DELAY_MS > 0;
     }
@@ -2341,7 +2368,8 @@ if (
       return at - aheadWaitFrom < AHEAD_WAIT_MS;
     }
     function keepMs() {
-      return (presenter && presenter.ahead ? LEAD_MS : delayCore.DELAY_MS) + 2000;
+      // The lead is LEAD at any playback rate, and a verdict must outlive it.
+      return (presenter && presenter.ahead ? LEAD_MS * MAX_RATE : delayCore.DELAY_MS) + 2000;
     }
     function delayAttach() {
       if (presenter || !delayWanted()) return;
@@ -2351,6 +2379,7 @@ if (
       if (aheadPossible() && mediaFeed.has(video)) {
         p = attachLookahead(video, {
           feed: mediaFeed,
+          onJump: aheadJump,
           onLost: function (why) {
             // It has already detached itself. A new stream gets a fresh
             // try on its first verdict; anything else goes to the delay
@@ -2361,6 +2390,10 @@ if (
             } catch (e) {}
             if (presenter !== p) return;
             delayDetach();
+            // A pass in flight judged a moment seconds away.
+            passEpoch++;
+            videoTracks = [];
+            heldPersons = [];
             if (why === 'new stream') {
               lateAttachPending = true;
               return;
@@ -2408,6 +2441,13 @@ if (
         var m = presenter.presentedMediaTime();
         if (m == null) return null;
         var b = boxesAt(timeline, m);
+        if (b && presenter.ahead) {
+          var last = latestSnapshot(timeline);
+          if ((m - last.mediaTime) * 1000 > AHEAD_HOLD_MS || !shotSeen(timeline, m)) {
+            bumpLife('aheadUnseen');
+            b = null;
+          }
+        }
         if (!b) {
           bumpLife('delayVerdictLate');
           lastTarget = null;
@@ -2434,6 +2474,15 @@ if (
       // Blur-first: the hidden video is pending/flagged until the first
       // verdict says otherwise, and the canvas must say the same.
       presenter.cover(true);
+      if (presenter.ahead) {
+        // Its cover is the video's own, and the first live pass may just
+        // have lifted that with nobody to blur, and so no render loop to
+        // put it back.
+        judgedAt = null;
+        lastCutMedia = null;
+        coverVideo();
+        videoRegion.setTracks(video, []);
+      }
       try {
         // Read-only probe hook, same contract as __TS_GAZE_VTRACKS.
         window.__TS_DELAY_STATS = function () {
@@ -2793,6 +2842,7 @@ if (
     function runPass(withFaces, mark, keepFrame) {
       var aspect = video.videoWidth / (video.videoHeight || 1);
       var askPersons = wantPersons();
+      passScanned = false;
       if (workerVideo()) {
         // Passes never overlap, so this holds for the whole of this one.
         if (nativeVideo()) {
@@ -2815,6 +2865,7 @@ if (
           ? presenter.requestVerdictFrame().then(function (r) {
               if (r && r.bitmap) {
                 passMediaTime = r.mediaTime;
+                passScanned = true;
                 return r.bitmap;
               }
               passMediaTime = video.currentTime;
@@ -2911,6 +2962,9 @@ if (
     var prevGateMedia = null;
     var lastGateAt = 0;
     var lastCutAt = 0;
+    // The same for the look-ahead, in media time: its samples come in
+    // batches, and at 2x two cuts apart on screen are close on the wall.
+    var lastCutMedia = null;
     var sceneState = 'motion';
     function gateTick(now) {
       if (now - lastGateAt < GATE_INTERVAL_MS) return;
@@ -2953,9 +3007,10 @@ if (
         var gateFrom = prevGateMedia;
         prevGateMedia = got[gi].t;
         noteLuma(got[gi].luma);
-        // CUT_MIN_GAP_MS is time between cuts, not between batches.
-        var at = now - (got[got.length - 1].t - got[gi].t) * 1000;
-        if (sceneState === 'cut') onCut(at, gateFrom, got[gi].t);
+        if (sceneState !== 'cut') continue;
+        if (lastCutMedia !== null && (got[gi].t - lastCutMedia) * 1000 < sceneGate.CUT_MIN_GAP_MS) continue;
+        lastCutMedia = got[gi].t;
+        onCut(now, gateFrom, got[gi].t);
       }
     }
     /** One gate sample: classify it against the one before. */
@@ -2982,7 +3037,8 @@ if (
       prevLuma = cur;
     }
     function onCut(now, gateFrom, gateTo) {
-      if (now - lastCutAt >= sceneGate.CUT_MIN_GAP_MS) {
+      // `gateTo` is only given by gateAhead, which has kept the gap itself.
+      if (gateTo !== null || now - lastCutAt >= sceneGate.CUT_MIN_GAP_MS) {
         lastCutAt = now;
         // COUNT THE CUTS (S6 critic finding 2). Everything downstream of
         // this branch — demoteTracks, the forced verdict, both throttle
@@ -3128,7 +3184,7 @@ if (
     function cropPersonPixels(region) {
       // Look-ahead judged a frame that is not on screen yet: its crops
       // come from that frame.
-      var src = (presenter && presenter.ahead && presenter.regionSource()) || video;
+      var src = (passScanned && presenter && presenter.ahead && presenter.regionSource()) || video;
       var vw = src === video ? video.videoWidth : src.width;
       var vh = src === video ? video.videoHeight : src.height;
       var sw = Math.max(1, (region.x2 - region.x1) * vw);
@@ -4217,7 +4273,12 @@ if (
       // Scene gate first: a hard cut zeroes lastSample/lastZoomAt so
       // the checks below let this very call through at full depth.
       if (isPlayer) gateTick(now);
-      if (presenter && presenter.ahead && presenter.starting()) return;
+      if (presenter && presenter.ahead) {
+        if (video.seeking || presenter.starting()) return;
+        // The scan has not moved: the same frame read twice would count as
+        // two reads that agree.
+        if (judgedAt !== null && presenter.newestMediaTime() === judgedAt) return;
+      }
       var floor = sampleInterval;
       if (isPlayer && sceneState === 'static' && !anyBlurredTrack()) {
         // Nothing changing on screen and nothing mid-verdict: ~1Hz
@@ -4281,6 +4342,8 @@ if (
       // position interval; position passes keep their own interval.
       var effZoom = Math.min(cadence.VERDICT_MAX_INTERVAL_MS,
         Math.max(ZOOM_INTERVAL_MS, lastVerdictMs * cadence.VERDICT_DUTY));
+      // Under the whole cover the next verdict is what everybody waits for.
+      if (presenter && presenter.ahead && lateCover) effZoom = 0;
       if (isPlayer && scrolling(now)) effZoom = Math.max(effZoom, cadence.VERDICT_MAX_INTERVAL_MS);
       // A STILL SCENE WITH NOTHING COVERED RELAXES THE EXPENSIVE CLOCK
       // (1106). `static` has reached `floor` above -- the POSITION pass
@@ -5162,6 +5225,7 @@ if (
               // presented frame (Redmi, 1094: 22-30 of 48 covered
               // certain-male reads were a neighbour's unclamped box).
               if (presenter) pushSnapshot(timeline, passMediaTime, presentTracks(videoTracks));
+              judgedAt = passMediaTime;
               mark('tracks');
               // Calibration probe: per-track state after every pass, so
               // a "why is he not clearing" question is answered by
@@ -5546,6 +5610,9 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
     // A seek is a discontinuity like a cut (owner edge-case ask:
     // fast-forward/arrow-key skips): old positions are meaningless.
     // Fresh tracks, immediate full pass, new luma baseline.
+    video.addEventListener('seeking', function () {
+      if (!failed && !dead) aheadJump();
+    });
     video.addEventListener('seeked', function () {
       if (failed || dead) return;
       videoTracks = [];

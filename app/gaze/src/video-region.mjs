@@ -1459,7 +1459,9 @@ export function clearTimeline(video) {
  */
 export function setTracks(video, tracks) {
   var host = resolveHost(video);
-  if (!host || !tracks || !tracks.length) {
+  // Nobody to draw still starts the loop where a timeline is attached: the
+  // loop is what asks it, and what covers a frame it cannot answer.
+  if (!host || !tracks || (!tracks.length && !timelines.has(video))) {
     clear(video);
     return false;
   }
@@ -1563,6 +1565,11 @@ export function shareCount(want, key) {
   return n;
 }
 
+/** Is the render loop running for this video, and so asking its timeline? */
+export function rendering(video) {
+  return entries.has(video);
+}
+
 /** Back-compat shim: static boxes = tracks with zero velocity. */
 export function setBoxes(video, boxes) {
   var tracks = [];
@@ -1584,11 +1591,6 @@ export function setBoxes(video, boxes) {
  * whatever the timeline answers, none included; clearTimeline (pill
  * off, loadstart, giveUp) is what ends it.
  */
-/** Is the render loop running for this video, and so asking its timeline? */
-export function rendering(video) {
-  return entries.has(video);
-}
-
 export function clear(video) {
   var entry = entries.get(video);
   if (!entry) return;
