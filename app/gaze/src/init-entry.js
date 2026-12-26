@@ -126,7 +126,7 @@ import * as delayCore from './delay-core.mjs';
 import { playerBlurWanted, isPhoneUa, playerSwitchShown } from './player-switch.mjs';
 import { attachDelay } from './delay-presenter.mjs';
 import { attachDelayGl, PRESENTER_GL } from './gl-presenter.mjs';
-import { attachLookahead, createFeed, LOOKAHEAD } from './lookahead.mjs';
+import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD } from './lookahead.mjs';
 import * as perf from './perf.mjs';
 import { needsGenderWait, wantsGenderPreload, mustRejudgeWithNsfw } from './gender-wait.mjs';
 import * as codecProbe from './codec-probe.mjs';
@@ -2301,15 +2301,35 @@ if (
     function delayWanted() {
       return isPlayer && useRegionVideo && !feedPreview() && delayCore.DELAY_MS > 0;
     }
+    function aheadPossible() {
+      return LOOKAHEAD === 1 && !!mediaFeed && !aheadRefused && workerVideo();
+    }
+    // A quality change empties the element before the new stream's bytes
+    // reach us, and a pass already in flight can finish in that gap.
+    // Attaching then finds nothing and put the video on the delay line for
+    // good (old Redmi, 2026-12-26). The video is covered while this holds.
+    var AHEAD_WAIT_MS = 3000;
+    var aheadWaitFrom = null;
+    function awaitingStream() {
+      if (!aheadPossible() || mediaFeed.has(video)) {
+        aheadWaitFrom = null;
+        return false;
+      }
+      var at = performance.now();
+      if (aheadWaitFrom === null) aheadWaitFrom = at;
+      return at - aheadWaitFrom < AHEAD_WAIT_MS;
+    }
+    function keepMs() {
+      return (presenter && presenter.ahead ? LEAD_MS : delayCore.DELAY_MS) + 2000;
+    }
     function delayAttach() {
       if (presenter || !delayWanted()) return;
       var host = video.closest ? video.closest('#movie_player') : null;
       if (!host) return;
       var p = null;
-      if (LOOKAHEAD === 1 && mediaFeed && !aheadRefused && workerVideo()) {
+      if (aheadPossible() && mediaFeed.has(video)) {
         p = attachLookahead(video, {
           feed: mediaFeed,
-          leadMs: delayCore.DELAY_MS,
           onLost: function (why) {
             // It has already detached itself. A new stream gets a fresh
             // try on its first verdict; anything else goes to the delay
@@ -2357,7 +2377,7 @@ if (
       // PLAYBACK_SLOW poll (inert at 0): reads the decoder's own dropped
       // share every 5s, only ever on the watch player.
       slowDetach = perf.watchPlayback(video);
-      timeline = makeTimeline(delayCore.DELAY_MS + 2000);
+      timeline = makeTimeline(keepMs());
       videoRegion.setTimeline(video, function () {
         if (!presenter) return null;
         var m = presenter.presentedMediaTime();
@@ -5217,7 +5237,17 @@ if (
                 // Same defect the image ring already carries a total for.
                 dbgSt.passesTotal = (dbgSt.passesTotal || 0) + 1;
                 if (wasVerdict) dbgSt.verdictsTotal = (dbgSt.verdictsTotal || 0) + 1;
-                if (wasVerdict && lateAttachPending) {
+                if (
+                  wasVerdict && presenter && !presenter.ahead &&
+                  aheadPossible() && mediaFeed.has(video)
+                ) {
+                  // The stream turned up after all: leave the delay line.
+                  bumpLife('lookaheadBack');
+                  delayDetach();
+                  coverVideo();
+                  delayAttach();
+                }
+                if (wasVerdict && lateAttachPending && !awaitingStream()) {
                   // First verdict: hand the video to the presenter. Its
                   // refill starts covered, so the only state between the
                   // whole-video blur and the first patch is another blur.
@@ -5515,7 +5545,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
       heldPersons = [];
       lastPassAt = 0;
       if (presenter) {
-        timeline = makeTimeline(delayCore.DELAY_MS + 2000);
+        timeline = makeTimeline(keepMs());
         presenter.cover(true);
       }
       // New stream = new scene: forget the luma baseline and re-enable
@@ -5526,6 +5556,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
       lastCutAt = 0;
       directPersonOk = true;
       aheadRefused = false;
+      aheadWaitFrom = null;
       // The person-skip back-off is per-STREAM evidence: "MoveNet has
       // admitted nobody for three passes running" is a statement about
       // the footage, and a new stream makes it stale. Without this the

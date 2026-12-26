@@ -30,6 +30,12 @@ export function setLookahead(v) {
   LOOKAHEAD = v > 0 ? 1 : 0;
 }
 
+// How far ahead of the playhead the scan runs. Not DELAY_MS: nobody waits
+// for this lead, so it is sized for the work. At 1500 the newest verdict
+// on the old Redmi (one pass a second, 0.35s each) sat on the playhead,
+// and hundreds of presented frames ran past it onto a held box.
+export var LEAD_MS = 2500;
+
 var MAX_QUEUE = 4;
 var PUMP_MS = 50;
 // Compressed bytes kept per stream; past it the farthest-ahead groups go.
@@ -169,6 +175,11 @@ export function createFeed(tap) {
       var src = tap.sourceOf(video);
       return (src && bySource.get(src)) || null;
     },
+    /** Has this video's stream reached us, with something to decode? */
+    has: function (video) {
+      var e = this.find(video);
+      return !!e && !e.bad && e.store.groups.length > 0;
+    },
     stop: function () {
       tap.stop();
     },
@@ -192,7 +203,7 @@ export function attachLookahead(video, opts) {
   if (!Decoder || !Chunk || !entry || entry.bad) return null;
 
   var store = entry.store;
-  var lead = Math.max(0.2, (o.leadMs > 0 ? o.leadMs : 1500) / 1000);
+  var lead = Math.max(0.2, (o.leadMs > 0 ? o.leadMs : LEAD_MS) / 1000);
   var stats = { decoded: 0, kept: 0, resets: 0, errors: [], maxQueue: 0, behindMs: 0 };
   var decoder = null;
   var configId = null; // of the config the decoder holds

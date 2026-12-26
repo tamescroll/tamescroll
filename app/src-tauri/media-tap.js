@@ -52,7 +52,7 @@
         if (/^video\//i.test(String(type)) && wanted()) {
           var rec = { source: this, buffer: sb, type: String(type), log: [], bytes: 0, dead: false };
           recs.set(sb, rec);
-          live.push(rec);
+          if (!sink) live.push(rec);
           if (live.length > 4) live.shift();
           tell(rec, { kind: "open", type: rec.type });
         }

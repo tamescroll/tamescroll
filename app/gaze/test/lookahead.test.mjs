@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS } from '../src/lookahead.mjs';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, LEAD_MS } from '../src/lookahead.mjs';
 
 const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
 const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
@@ -180,8 +180,31 @@ test('scan: a new stream on the element detaches and says which kind of loss it 
 
 test('init-entry: the pass, the gate, the crops and the cut all read the scanned frame', () => {
   const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(LOOKAHEAD === 1 && mediaFeed && !aheadRefused && workerVideo\(\)\) \{\s*p = attachLookahead\(video/);
+  assert.match(src, /return LOOKAHEAD === 1 && !!mediaFeed && !aheadRefused && workerVideo\(\);/);
+  assert.match(src, /if \(aheadPossible\(\) && mediaFeed\.has\(video\)\) \{\s*p = attachLookahead\(video/);
+  // The delay line is left, cover first, once the stream has turned up.
+  assert.match(src, /presenter && !presenter\.ahead &&\s*aheadPossible\(\) && mediaFeed\.has\(video\)[\s\S]{0,200}delayDetach\(\);\s*coverVideo\(\);\s*delayAttach\(\);/);
+  assert.match(src, /lateAttachPending && !awaitingStream\(\)/);
   assert.match(src, /if \(presenter && presenter\.ahead\) \{[\s\S]{0,200}cur = presenter\.gateLuma\(\);/);
   assert.match(src, /presenter\.ahead && presenter\.regionSource\(\)\) \|\| video/);
   assert.match(src, /presenter\.ahead && typeof newest === 'number'\) return newest;/);
+});
+
+test('feed.has: a stream counts only once there is something to decode', () => {
+  let src = {};
+  let send;
+  const feed = createFeed({ listen: (f) => { send = f; }, sourceOf: () => src, stop() {} });
+  const video = {};
+  assert.equal(feed.has(video), false, 'nothing opened');
+  const rec = { source: src };
+  send(rec, { kind: 'open', type: 'video/webm; codecs="vp9"' });
+  assert.equal(feed.has(video), false, 'opened, no bytes: a quality change in progress');
+  send(rec, { kind: 'append', data: WEBM, offset: 0 });
+  assert.equal(feed.has(video), true);
+  src = {};
+  assert.equal(feed.has(video), false, 'the element moved to a stream we have not seen');
+});
+
+test('the scan leads by more than the delay line does unless told otherwise', () => {
+  assert.ok(LEAD_MS >= 2000);
 });
