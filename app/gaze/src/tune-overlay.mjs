@@ -262,6 +262,11 @@ var META = {
     desc: 'How long before a moment plays it is checked. Longer gives slow phones more time.',
     dp: 0, step: 500, nextDoc: true,
   },
+  LOOKAHEAD_CUTS: {
+    group: 'advanced', label: 'Catch every shot change',
+    desc: 'Notice quiet shot changes too, so nobody keeps the clear mark of the person before. Covers people a little longer.',
+    bool: true,
+  },
   HINDSIGHT_COVER_MS: {
     group: 'advanced', label: 'Cover earlier when sure',
     desc: 'When a later check is sure somebody should be blurred, blur them this much earlier too. 0 is off.',

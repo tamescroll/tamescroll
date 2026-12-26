@@ -21,7 +21,7 @@
 // cannot read, or a phone that cannot keep the lead) it says so through
 // onLost and the caller uses the path it already had.
 import { createDemuxer } from './demux.mjs';
-import { GATE_SIZE, CUT_DELTA, lumaGrid, meanAbsDelta } from './scene-gate.mjs';
+import { GATE_SIZE, CUT_DELTA, lumaGrid, meanAbsDelta, isSpike, SPIKE_SIDE } from './scene-gate.mjs';
 
 // 1 = use it where it can run; 0 = the delay line, as before. Only
 // reachable while in-video blur itself is on (PLAYER_VIDEO_BLUR).
@@ -39,6 +39,12 @@ export function setLookahead(v) {
 // takes 0.6s, sometimes 1.7s, about 1.3s apart, and all of that has to fit
 // between the scan and the playhead. OTA; read when a video attaches.
 export var LEAD_MS = 4500;
+// Cuts found by the frame step that stands out (scene-gate.isSpike) on top
+// of the 100ms level gate. 0 = the level gate alone.
+export var LOOKAHEAD_CUTS = 1;
+export function setLookaheadCuts(v) {
+  LOOKAHEAD_CUTS = v === 1 ? 1 : 0;
+}
 export function setLeadMs(v) {
   LEAD_MS = v;
 }
@@ -299,7 +305,8 @@ export function attachLookahead(video, opts) {
   // or a cut has to be placed on its exact frame.
   var atlas = null;
   var actx = null;
-  var slots = []; // {t, x, y, luma: null until read}
+  var slots = []; // {t, x, y, luma: null until read, step: change into it}
+  var lastLuma = null; // of the newest frame read
   var gateReadAt = null;
   var gateT = null; // media time of the last sample handed to the gate
   var nextSlot = 0;
@@ -339,6 +346,8 @@ export function attachLookahead(video, opts) {
         cell.set(px.subarray(at, at + GATE_SIZE * 4), row * GATE_SIZE * 4);
       }
       s.luma = lumaGrid(cell, GATE_SIZE * GATE_SIZE);
+      s.step = lastLuma ? meanAbsDelta(lastLuma, s.luma) : 0;
+      lastLuma = s.luma;
     }
   }
 
@@ -456,6 +465,7 @@ export function attachLookahead(video, opts) {
     latest = null;
     latestAt = null;
     slots = [];
+    lastLuma = null;
     gateT = null;
     from = t;
     ahead = Math.min(lead, START_LEAD_S);
@@ -701,8 +711,11 @@ export function attachLookahead(video, opts) {
       return held;
     },
     /** The scene gate's samples since the last call, oldest first:
-     * [{t, luma}], GATE_STEP_S apart. Empty between readbacks unless
-     * `all`, which reads now and ends on the newest frame. */
+     * [{t, luma, cut}], GATE_STEP_S apart, plus every frame that is a cut
+     * by isSpike. That needs the frames after it, so the newest few wait
+     * for the next call. Empty between readbacks unless `all`, which reads
+     * now and ends on the newest frame: a pass is about to judge it, and a
+     * cut just before it is told by the frames there are. */
     gateSamples: function (all) {
       var at = now();
       if (!slots.length || (!all && gateReadAt !== null && at - gateReadAt < GATE_READ_MS)) return [];
@@ -714,12 +727,19 @@ export function attachLookahead(video, opts) {
         return [];
       }
       var out = [];
-      for (var i = 0; i < slots.length; i++) {
+      var steps = slots.map(function (s) {
+        return s.step;
+      });
+      var end = slots.length - (all || LOOKAHEAD_CUTS !== 1 ? 0 : SPIKE_SIDE);
+      for (var i = 0; i < end; i++) {
         if (gateT !== null && slots[i].t <= gateT) continue;
+        if (slots[i].seen) continue;
+        slots[i].seen = true;
         var last = all && i === slots.length - 1;
-        if (gateT !== null && !last && slots[i].t < gateT + GATE_STEP_S - 0.005) continue;
+        var cut = LOOKAHEAD_CUTS === 1 && isSpike(steps, i);
+        if (gateT !== null && !last && !cut && slots[i].t < gateT + GATE_STEP_S - 0.005) continue;
         gateT = slots[i].t;
-        out.push({ t: gateT, luma: slots[i].luma });
+        out.push({ t: gateT, luma: slots[i].luma, cut: cut });
       }
       return out;
     },

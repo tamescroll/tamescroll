@@ -38,7 +38,7 @@ function snapshots(win, g) {
     if (e.cut) cuts.push(e.t);
     if (e.verdict) snaps.push({ t: e.t, tracks: SHIPPED.presentTracks(e.tracks) });
   };
-  const live = makeArms(SHIPPED)({ ...hisRegimeOpts(g, TOLD), onTracks })(thinFrames(win, STRIDE), g);
+  const live = makeArms(SHIPPED)({ ...hisRegimeOpts(g, TOLD), cutWipe: process.env.WIPE === '1', onTracks })(thinFrames(win, STRIDE), g);
   return { snaps, cuts, live };
 }
 
@@ -54,6 +54,7 @@ function present(win, { snaps, cuts }) {
   });
 }
 
+// WIPE=1 forgets the old shot's tracks at a cut instead of demoting them.
 // CUTS=<bank> scores another cut detector's bank (cut-spike.mjs).
 if (process.env.CUTS) setCutBank(process.env.CUTS);
 const wins = winFiles().map((f) => [f.replace(/\.json$/, ''), loadWin(f)]);

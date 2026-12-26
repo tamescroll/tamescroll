@@ -3,6 +3,7 @@
 // tweak that inverts a band fails loudly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import * as sg from '../src/scene-gate.mjs';
 import {
   lumaGrid,
   meanAbsDelta,
@@ -120,4 +121,15 @@ test('CUT_DELTA still catches a substantial share of real cuts', () => {
     `CUT_DELTA ${CUT_DELTA} is past where the gate stops being a gate -- ` +
     'at 90 it fires on 2 of 2,160 banked corpus frames, and a cut is the ' +
     'only thing that clears a stale track');
+});
+
+test('isSpike: one step that stands out is a cut at any level, motion and flashes are not', () => {
+  const still = [1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1];
+  const at = (v, i = 5) => still.map((d, k) => (k === i ? v : d));
+  assert.equal(sg.isSpike(at(25), 5), true, 'far under CUT_DELTA');
+  assert.ok(25 < sg.CUT_DELTA);
+  assert.equal(sg.isSpike(at(sg.SPIKE_FLOOR - 1), 5), false);
+  assert.equal(sg.isSpike([20, 24, 26, 22, 25, 30, 27, 24, 22, 25, 23], 5), false, 'a pan');
+  assert.equal(sg.isSpike([1, 1, 1, 1, 1, 40, 38, 1, 1, 1, 1], 5), false, 'a flash: in and out');
+  assert.equal(sg.isSpike([1, 1, 25], 2), true, 'nothing after it yet: said now, not a pass later');
 });

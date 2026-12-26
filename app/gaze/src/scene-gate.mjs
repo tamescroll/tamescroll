@@ -76,7 +76,14 @@ export function meanAbsDelta(a, b) {
 // neighbours, at any level, while motion is many steps alike. The sliding
 // window of Yeo and Liu (1995); PySceneDetect's AdaptiveDetector is the same
 // idea.
-export var SPIKE_FLOOR = 12;
+//
+// Priced on the 18 labelled windows at the old Redmi's pace
+// (bench/cut-spike.mjs, then hindsight.mjs): 96% of scdet's cuts seen
+// against 29%, 0.3 others a minute, missed women 12.0 -> 5.0 of 487.5s for
+// 116 -> 150.5s of false cover (man user); missed men 4.5 -> 1.5 for
+// 187.5 -> 206 (woman user). Floors 8 to 20 and ratios 2 to 4 all land
+// within 4s of each other; 20 and 3 cost the least.
+export var SPIKE_FLOOR = 20;
 export var SPIKE_RATIO = 3;
 export var SPIKE_SIDE = 5;
 

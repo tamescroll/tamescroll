@@ -255,10 +255,13 @@ test('gate: one readback serves every frame since the last, sampled at the calib
     const g = rig();
     await settle();
     for (let i = 0; i < 12; i++) { g.step(200); await settle(); }
-    const got = g.la.gateSamples();
+    const got = g.la.gateSamples(true);
     assert.equal(reads, 1);
     assert.ok(got.length > 4, 'frames: ' + got.length);
-    for (let i = 1; i < got.length; i++) assert.ok(got[i].t - got[i - 1].t >= 0.09);
+    for (let i = 1; i < got.length; i++) assert.ok(got[i].cut || got[i].t - got[i - 1].t >= 0.09);
+    const cuts = got.filter((s) => s.cut);
+    assert.equal(cuts.length, 1, 'one frame stands out, and it is the first of the new shot');
+    assert.ok(cuts[0].t >= 0.55 && cuts[0].t < 0.7);
     for (const s of got) assert.equal(s.luma[0], s.t < 0.55 ? 20 : 220, 'cell of ' + s.t);
     assert.deepEqual(g.la.gateSamples(), [], 'too soon for another readback');
     const cut = g.la.locateCut(got[0].t, got[got.length - 1].t);

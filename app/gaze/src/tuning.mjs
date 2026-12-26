@@ -378,6 +378,9 @@ var SPEC = {
   // How far ahead it scans. Under 1500 verdicts land after their frames;
   // past 8000 phones often have not downloaded that far.
   LOOKAHEAD_LEAD_MS: [1500, 8000, function (v) { lookahead.setLeadMs(v); }],
+  // Find shot changes from every scanned frame, not only big ones. A missed
+  // one lends a cleared person's mark to whoever stands there next.
+  LOOKAHEAD_CUTS: [0, 1, function (v) { lookahead.setLookaheadCuts(v); }],
   // Cover somebody from this long before a certain opposite read of them
   // (track-timeline.mjs). Only ever covers more; ships 0, his call. Past
   // 3000 no verdict is known that early.
@@ -504,6 +507,7 @@ var GETTERS = {
   LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
   LOOKAHEAD_CPU: function () { return lookahead.LOOKAHEAD_CPU; },
   LOOKAHEAD_LEAD_MS: function () { return lookahead.LEAD_MS; },
+  LOOKAHEAD_CUTS: function () { return lookahead.LOOKAHEAD_CUTS; },
   HINDSIGHT_COVER_MS: function () { return trackTimeline.HINDSIGHT_COVER_MS; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
   NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },

@@ -3007,6 +3007,11 @@ if (
         var gateFrom = prevGateMedia;
         prevGateMedia = got[gi].t;
         noteLuma(got[gi].luma);
+        // Found on its exact frame: nothing to locate.
+        if (got[gi].cut) {
+          sceneState = 'cut';
+          gateFrom = null;
+        }
         if (sceneState !== 'cut') continue;
         if (lastCutMedia !== null && (got[gi].t - lastCutMedia) * 1000 < sceneGate.CUT_MIN_GAP_MS) continue;
         lastCutMedia = got[gi].t;
