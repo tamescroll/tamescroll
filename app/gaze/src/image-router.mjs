@@ -36,6 +36,26 @@ export var SOON_GRACE_MS = 4000;
 export var RETIRE_IDLE_MS = 3000;
 
 /**
+ * How near is the native engine, when the bundle arrives? Asked here and
+ * not only at document start: on the first page of a session the prestart
+ * does not know the blur mode yet and leaves before it asks (old Redmi,
+ * 2026-12-26: a worker started beside a loaded engine on 17 of 17 cold
+ * launches). A worker that is already running is used, not raced.
+ */
+export function warmth(win) {
+  try {
+    if (win.__TS_GAZE_PREWORKER) return 0;
+    if (win.__TS_NATIVE_WARM) return win.__TS_NATIVE_WARM;
+    var b = win.TsNativePort;
+    if (!b || !/(^|\.)youtube\.com$/.test(win.location.hostname)) return 0;
+    if (b.imagesReady && b.imagesReady()) return 1;
+    return b.imagesSoon && b.imagesSoon() ? 2 : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+/**
  * opts:
  *   client()          the native client or null, read on every call
  *   allowed()         NATIVE_IMAGES / NATIVE_INFER, read on every call

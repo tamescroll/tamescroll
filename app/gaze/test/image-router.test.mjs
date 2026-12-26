@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createImageRouter, SOON_GRACE_MS, WARM_GRACE_MS } from '../src/image-router.mjs';
+import { createImageRouter, warmth, SOON_GRACE_MS, WARM_GRACE_MS } from '../src/image-router.mjs';
 import { createNativeImageEngine } from '../src/native-images.mjs';
 import { nsfwFromScores } from '../src/nsfw-rule.mjs';
 
@@ -154,6 +154,21 @@ test('an engine loading from cached kernels is given longer than a loaded one', 
   soon.fire();
   assert.equal(soon.workers.length, 1, 'and still replaced if it never answers');
   assert.equal(rig({ warm: 0 }).workers.length, 1);
+});
+
+test('warmth asks the bridge itself when the prestart did not', () => {
+  const win = (ready, soon, extra) => ({
+    location: { hostname: 'm.youtube.com' },
+    TsNativePort: { imagesReady: () => ready, imagesSoon: () => soon },
+    ...extra,
+  });
+  assert.equal(warmth(win(true, false)), 1);
+  assert.equal(warmth(win(false, true)), 2);
+  assert.equal(warmth(win(false, false)), 0, 'kernels still to compile: the worker covers that');
+  assert.equal(warmth(win(true, false, { __TS_GAZE_PREWORKER: {} })), 0, 'one is running already');
+  assert.equal(warmth(win(false, false, { __TS_NATIVE_WARM: 2 })), 2);
+  assert.equal(warmth(win(true, false, { location: { hostname: 'www.reddit.com' } })), 0);
+  assert.equal(warmth({ location: { hostname: 'm.youtube.com' } }), 0, 'desktop and iPhone');
 });
 
 test('an engine that dies brings a fresh worker up, and is not ready in between', async () => {

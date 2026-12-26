@@ -113,7 +113,7 @@ import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR } from './shorts-red
 import { planForMode, rotateBudget } from './pipeline-plan.mjs';
 import { createWorkerClient } from './worker-client.mjs';
 import { createNativeImageEngine } from './native-images.mjs';
-import { createImageRouter } from './image-router.mjs';
+import { createImageRouter, warmth } from './image-router.mjs';
 import { startWorker } from './worker-entry.js';
 import { installMiniplayer } from './miniplayer.mjs';
 import { makeVerdictCache, verdictKey } from './verdict-cache.mjs';
@@ -6369,7 +6369,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
           return createWorkerClient({ onEvent: cb });
         },
         onEvent: onWorkerEvent,
-        warm: window.__TS_GAZE_PREWORKER ? 0 : window.__TS_NATIVE_WARM || 0,
+        warm: warmth(window),
       });
       // A prestarted worker can already be up by now.
       setTimeout(preloadGender, 0);
