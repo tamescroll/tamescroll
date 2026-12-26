@@ -486,7 +486,7 @@ export function makeArms(mod) {
     box: box || personFromFace(f, ASPECT),
     signal: f.nm >= nmFloor(),
     flagged: m.flagged, certain: m.certain, abstained: m.abstained,
-    instant: m.instant, weak: m.weak, nullMint: !!m.nullRead,
+    instant: m.instant, against: m.against || 0, weak: m.weak, nullMint: !!m.nullRead,
     // THE RAW SIGMOID, so the tracker's GENDER_TRACK_MEAN sees the
     // same field the shipped observation builder puts on it
     // (init-entry.js). An arm that omits it does not disable the

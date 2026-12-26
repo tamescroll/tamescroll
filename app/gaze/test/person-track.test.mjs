@@ -1628,3 +1628,18 @@ test('the birth rung is counted, both ways, so the device can confirm it', () =>
   assert.equal(life.birthCleared, 1);
   assert.equal(life.birthBlurred, 1);
 });
+
+test('REVOKE_SCORE: one read that sure covers a cleared person, a weaker one still waits for a second', () => {
+  const cleared = () => updatePersonTracks(
+    updatePersonTracks([], [{ ...obs(boxA, false, true), instant: true }], 250),
+    [{ ...obs(boxA, false, true), instant: true }], 250);
+  const after = (against) => updatePersonTracks(cleared(), [{ ...obs(boxA, true, true), against }], 250)[0].state;
+  assert.equal(cleared()[0].state, 'cleared');
+  assert.equal(after(0.9), 'cleared', 'ships off');
+  pt.setRevokeScore(0.7);
+  try {
+    assert.equal(after(0.9), 'blurred');
+    assert.equal(after(0.6), 'cleared');
+    assert.equal(after(undefined), 'cleared');
+  } finally { pt.setRevokeScore(0); }
+});

@@ -56,7 +56,9 @@ function present(win, { snaps, cuts }) {
 
 // WIPE=1 forgets the old shot's tracks at a cut instead of demoting them,
 // WIPE=cleared forgets only the people it had cleared.
+// REVOKE=<score> sets person-track's REVOKE_SCORE.
 // CUTS=<bank> scores another cut detector's bank (cut-spike.mjs).
+if (process.env.REVOKE) SHIPPED.setRevokeScore(Number(process.env.REVOKE));
 if (process.env.CUTS) setCutBank(process.env.CUTS);
 const wins = winFiles().map((f) => [f.replace(/\.json$/, ''), loadWin(f)]);
 const f1 = (n) => n.toFixed(1).padStart(7);

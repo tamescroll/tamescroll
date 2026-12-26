@@ -2351,6 +2351,10 @@ if (
     // The delay line holds longer (LATE_HOLD_MS); behind the look-ahead a
     // verdict that late means the passes have stopped.
     var AHEAD_HOLD_MS = 1000;
+    // Covered for this long while playing, and the scan has not given up by
+    // itself (that takes it 12s): the passes are what is failing.
+    var AHEAD_COVER_MAX_MS = 20000;
+    var coveredSince = null;
     // Media time of the last frame whose verdict was kept.
     var judgedAt = null;
     function delayWanted() {
@@ -3023,7 +3027,15 @@ if (
           gateFrom = null;
         }
         if (sceneState !== 'cut') continue;
-        if (lastCutMedia !== null && (got[gi].t - lastCutMedia) * 1000 < sceneGate.CUT_MIN_GAP_MS) continue;
+        if (lastCutMedia !== null && (got[gi].t - lastCutMedia) * 1000 < sceneGate.CUT_MIN_GAP_MS) {
+          // Too soon for another pass, but a real cut all the same: what lies
+          // between the two is a shot nobody has judged (shotSeen).
+          if (got[gi].cut) {
+            pushCut(timeline, got[gi].t);
+            videoTracks = demoteTracks(videoTracks);
+          }
+          continue;
+        }
         lastCutMedia = got[gi].t;
         onCut(now, gateFrom, got[gi].t);
       }
@@ -3974,6 +3986,8 @@ if (
               // One read confident enough to clear on its own — see
               // GENDER_INSTANT_CLEAR. Never set on the flag side.
               instant: !!mine.instant,
+              // How sure a certain opposite read is: REVOKE_SCORE.
+              against: mine.against || 0,
               // The model answered from its prior rather than from the
               // face (isNullRead). person-track needs to tell this apart
               // from a weak directional read, because a cleared track
@@ -4288,6 +4302,15 @@ if (
       // Scene gate first: a hard cut zeroes lastSample/lastZoomAt so
       // the checks below let this very call through at full depth.
       if (isPlayer) gateTick(now);
+      if (presenter && presenter.ahead) {
+        // Its frames can only be judged in the worker, and its cover waits
+        // for verdicts. Without either, the delay line has the video: a pass
+        // that keeps failing must not leave it covered for good.
+        if (!lateCover || video.seeking || video.readyState < 3) coveredSince = null;
+        else if (coveredSince === null) coveredSince = now;
+        if (!workerVideo()) presenter.giveUp('no worker');
+        else if (coveredSince !== null && now - coveredSince > AHEAD_COVER_MAX_MS) presenter.giveUp('no verdicts');
+      }
       if (presenter && presenter.ahead) {
         if (video.seeking || presenter.starting()) return;
         // The scan has not moved: the same frame read twice would count as

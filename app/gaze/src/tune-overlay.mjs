@@ -262,6 +262,11 @@ var META = {
     desc: 'How long before a moment plays it is checked. Longer gives slow phones more time.',
     dp: 0, step: 500, nextDoc: true,
   },
+  REVOKE_SCORE: {
+    group: 'advanced', label: 'Cover again at one sure look',
+    desc: 'How sure one look must be to cover somebody who was already cleared. 0 always waits for a second look.',
+    step: 0.05,
+  },
   LOOKAHEAD_CUTS: {
     group: 'advanced', label: 'Catch every shot change',
     desc: 'Notice quiet shot changes too, so nobody keeps the clear mark of the person before. Covers people a little longer.',

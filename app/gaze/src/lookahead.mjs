@@ -723,6 +723,8 @@ export function attachLookahead(video, opts) {
       restart(video.currentTime);
     },
     detach: detach,
+    /** The caller cannot use it here: the same way out as any other loss. */
+    giveUp: lose,
     presentedMediaTime: function () {
       return gone ? null : video.currentTime;
     },

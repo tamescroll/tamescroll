@@ -183,6 +183,7 @@ function meanRewrite(t, obs) {
   out.certain = !!m.certain;
   out.instant = !!m.instant;
   out.weak = !!m.weak;
+  out.against = m.against || 0;
   // `abstained`, `childAbstain`, `nullMint` and `signal` are carried
   // through UNTOUCHED. They are facts about this frame's crop, and the
   // branch above already refused to run at all when any abstention is
@@ -1416,7 +1417,12 @@ function matchedStep(t, obs, dt) {
     // strictly stronger evidence than anything that granted it — re-blurs
     // it immediately. Without this, the weak clear would widen the
     // exposure window rather than only the false-cover one.
-    if (state !== 'cleared' || flagStreak >= 2 || stale) {
+    // REVOKE_SCORE: a read this sure needs no second one. The second may
+    // not come: any weaker read between two certain ones zeroes the streak,
+    // so a clear that slid from a man onto the woman beside him stood until
+    // its TTL while she was being read female (old Redmi, 4u3jS 1618s).
+    var sure = REVOKE_SCORE > 0 && obs.against >= REVOKE_SCORE;
+    if (state !== 'cleared' || flagStreak >= 2 || stale || sure) {
       // COUNT THE REVOCATIONS, SPLIT BY WHAT ACTUALLY REVOKED.
       //
       // S10 measured cleared->blurred on a SURVIVING track at 0.117/s,
@@ -1441,6 +1447,7 @@ function matchedStep(t, obs, dt) {
       // the constant is not moved until it is.
       if (state !== 'cleared') bump('flagBlurFresh');
       else if (stale && flagStreak < 2) bump('flagDemoteStale');
+      else if (flagStreak < 2) bump('flagDemoteSure');
       else {
         bump('flagDemote');
         if (abstainStreak > 0) bump('flagDemoteMixed');
@@ -1925,6 +1932,11 @@ var lastCadenceMs = 0;
 // against one more pass a graphic must persist. OTA dial, his call.
 export var NULL_HOLD_PASSES = 1;
 export function setNullHoldPasses(v) { NULL_HOLD_PASSES = v; }
+
+// One certain opposite-gender read at or above this score revokes a clear on
+// its own; 0 = two in a row, always.
+export var REVOKE_SCORE = 0;
+export function setRevokeScore(v) { REVOKE_SCORE = v; }
 
 export function setCoastPasses(v) {
   PTRACK_MIN_COAST_PASSES = v;

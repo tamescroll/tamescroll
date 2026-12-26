@@ -302,7 +302,7 @@ test('init-entry: with the look-ahead on, a frame no verdict has reached is cove
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) lateCover = true;/);
   assert.match(src, /!shotSeen\(timeline, video\.currentTime\)\)\s*\) return true;/);
   // No pass before the scan is where a start wants it.
-  assert.match(src, /gateTick\(now\);\s*if \(presenter && presenter\.ahead\) \{\s*if \(video\.seeking \|\| presenter\.starting\(\)\) return;/);
+  assert.match(src, /gateTick\(now\);[\s\S]{0,900}?if \(presenter && presenter\.ahead\) \{\s*if \(video\.seeking \|\| presenter\.starting\(\)\) return;/);
   // A cut past the frame being judged must not throw that pass away.
   assert.match(src, /if \(sampling && \(lateCover \|\| presenter\.leadMs\(\) >= CPU_MIN_LEAD_MS\)\) return;\s*gateAhead\(now, false\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) coverVideo\(\);\s*sampleOnce\(\);/);
@@ -406,5 +406,9 @@ test('init-entry: nothing unjudged is shown at an attach, in a seek, at 2x or af
   // The gap between cuts is kept in media time, the same frame is not read twice.
   assert.match(fn('gateAhead'), /\(got\[gi\]\.t - lastCutMedia\) \* 1000 < sceneGate\.CUT_MIN_GAP_MS/);
   assert.match(src, /judgedAt !== null && presenter\.newestMediaTime\(\) === judgedAt\) return;/);
+  // Never covered for good: no worker or no verdicts, and the delay line has it.
+  assert.match(src, /if \(!workerVideo\(\)\) presenter\.giveUp\('no worker'\);\s*else if \(coveredSince !== null && now - coveredSince > AHEAD_COVER_MAX_MS\) presenter\.giveUp/);
+  // A second cut inside the gap is still told to the timeline.
+  assert.match(fn('gateAhead'), /CUT_MIN_GAP_MS\) \{[\s\S]*?if \(got\[gi\]\.cut\) \{\s*pushCut\(timeline, got\[gi\]\.t\);\s*videoTracks = demoteTracks/);
   assert.match(fn('cropPersonPixels'), /passScanned && presenter && presenter\.ahead/);
 });
