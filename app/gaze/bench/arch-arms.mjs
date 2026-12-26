@@ -185,13 +185,17 @@ export const thinFrames = (win, e) => ({ ...win, frames: win.frames.map((fr, i) 
  * exposure and false cover and phantom all at once, same shape as
  * engine-findings 13a. Old triple, config unchanged otherwise: man
  * 22.5/136.5/547.5, woman 25.5/201.5/628.0.
+ *
+ * MOVED at finding 56 (2026-12-26): REVOKE_SCORE 0 -> 0.7. Old triple, and
+ * what the dial at 0 still gives: man 13.5/115.5/439.0, woman
+ * 15.0/180.0/522.5. DEDUPE_COVER 0 -> 2 moves nothing here.
  */
 export const CONTROL = {
-  config: 'PTRACK_IOU_MIN 0.15, CUT_DELTA 60, PTRACK_ASSIGN optimal, PTRACK_MIN_COAST_PASSES 1.75',
-  since: 1105,
+  config: 'PTRACK_IOU_MIN 0.15, CUT_DELTA 60, PTRACK_ASSIGN optimal, PTRACK_MIN_COAST_PASSES 1.75, REVOKE_SCORE 0.7, DEDUPE_COVER 2',
+  since: 1170,
   regime: 'his-regime.json (derived HIS_EFFZOOM/K_HIS, phase-i I1)',
-  man: { exposureS: 13.5, falseCoverS: 115.5, phantomS: 439.0 },
-  woman: { exposureS: 15.0, falseCoverS: 180.0, phantomS: 522.5 },
+  man: { exposureS: 12.5, falseCoverS: 116.5, phantomS: 440.0 },
+  woman: { exposureS: 13.5, falseCoverS: 180.0, phantomS: 526.5 },
 };
 
 export function hisRegimeOpts(g, told) {

@@ -6142,10 +6142,22 @@ men, 0 of 975 women), so one is enough there.
     default, two runs          9.5, 11.5           20.0, 15.0        213.5, 216.5   3.9, 4.8%
     build 1164, old gate      16.0                 13.0              217.5          4.3%
     build 1166, spike          8.5                 21.0              200.5          4.4%
+    build 1168, + REVOKE      10.0, 14.5           21.0, 8.5         196.0, 181.0   3.0, 3.7%
 
-The two default runs are the same settings: 2s of women and 5s of children
-is the noise of one run. The delay line it replaces missed 6.9% of the
-women's time.
+Runs of one build differ by 2 to 4.5s of women and 5 to 12s of children, so
+the phone does not rank these builds; the replay, on identical input, does.
+What it does show is all of them (1.7-3.3%) well under the delay line (6.9%).
+
+**DEDUPE_COVER.** The longest miss in every run was a woman close beside a
+man: `dedupeObservations` took the two for one human and kept his larger box,
+so her read was thrown away. Mode 2 keeps both when hers is certain. On the
+passes recorded in the two 1168 runs, missed women 7.0 -> 3.5s and 9.0 ->
+5.0s, false cover +4.0 and +4.5s; one scene carries all of it. An unsure read
+of hers is still lost (modes 1 and 3 keep it, for up to 50s more false cover).
+
+**The cover.** On 1167 and 1168: no fallback in 18 openings, no unjudged
+frame shown in 30 skips. First lift after a skip 3.7-4.9s p50. At 2x the old
+Redmi drops far more frames than without blur (30% against 7%, roughly).
 
 **Tried and dropped.** Clearing somebody on later verdicts exposed people.
 `HINDSIGHT_COVER_MS` 1500 bought 1.5s with the old gate and nothing with the
