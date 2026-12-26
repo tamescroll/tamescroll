@@ -268,3 +268,10 @@ test('gate: one readback serves every frame since the last, sampled at the calib
     delete globalThis.document;
   }
 });
+
+test('init-entry: with the look-ahead on, a frame no verdict has reached is covered whole, and so is a seek', () => {
+  const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8');
+  assert.match(src, /bumpLife\('delayVerdictLate'\);[\s\S]{0,500}if \(presenter\.ahead\) \{\s*lateCover = true;\s*if \(!video\.classList\.contains\(dom\.FLAGGED_CLASS\)\) coverVideo\(\);\s*\}\s*return null;/);
+  assert.match(src, /if \(lateCover\) \{\s*lateCover = false;\s*uncoverVideo\(\);/);
+  assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) coverVideo\(\);\s*sampleOnce\(\);/);
+});

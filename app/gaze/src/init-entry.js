@@ -2298,6 +2298,8 @@ if (
     // entries and the merged target), so a drawn rect can be told apart
     // from the target it was drawn toward. References, no copies.
     var lastTarget = null;
+    // Covered because the presented frame has no verdict yet (look-ahead).
+    var lateCover = false;
     function delayWanted() {
       return isPlayer && useRegionVideo && !feedPreview() && delayCore.DELAY_MS > 0;
     }
@@ -2389,7 +2391,19 @@ if (
         if (!b) {
           bumpLife('delayVerdictLate');
           lastTarget = null;
+          // The look-ahead has no held picture to hide behind: the frame on
+          // screen is one nobody has judged, so the whole of it is covered
+          // until a verdict reaches it. Asked every frame, because a pass
+          // landing in between lifts covers for the frame IT judged.
+          if (presenter.ahead) {
+            lateCover = true;
+            if (!video.classList.contains(dom.FLAGGED_CLASS)) coverVideo();
+          }
           return null;
+        }
+        if (lateCover) {
+          lateCover = false;
+          uncoverVideo();
         }
         // Rule 1 hold (track-timeline.mjs): the frame ran past the newest
         // verdict and got that verdict's boxes, padded. Counted apart from
@@ -2429,6 +2443,7 @@ if (
         slowDetach = null;
       }
       videoRegion.clearTimeline(video);
+      lateCover = false;
       timeline = makeTimeline(0);
       try {
         p.detach();
@@ -5527,6 +5542,10 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
         // pass after play replaces this with real patches.
         if (useRegionVideo) coverVideo();
       } else {
+        // The delay line covers itself while its ring refills; behind the
+        // look-ahead the new spot is on screen at once, unjudged. The first
+        // pass lifts this.
+        if (presenter && presenter.ahead) coverVideo();
         sampleOnce();
       }
     });
