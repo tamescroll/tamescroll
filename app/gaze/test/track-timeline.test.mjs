@@ -5,7 +5,7 @@
 // verbatim (rule 4's cut case).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { setHindsight, HINDSIGHT_CLEAR_MS, HINDSIGHT_COVER_MS,
   makeTimeline,
   LATE_HOLD_MS,
   LOOKAHEAD_MS,
@@ -347,4 +347,46 @@ test('resetTimeline empties snapshots and cuts and keeps the window', () => {
   assert.deepEqual(tl.cuts, []);
   assert.equal(tl.keepMs, 3500);
   assert.equal(boxesAt(tl, 10.2), null);
+});
+
+test('hindsight: ships off, and off it changes nothing', () => {
+  assert.equal(HINDSIGHT_CLEAR_MS, 0);
+  assert.equal(HINDSIGHT_COVER_MS, 0);
+});
+
+// [time, state, certain opposite read?] per verdict of one track.
+function hindsightState(verdicts, at, cut) {
+  const tl = makeTimeline(20000);
+  if (cut) pushCut(tl, cut);
+  for (const [t, state, flagCertain, id] of verdicts)
+    pushSnapshot(tl, t, [{ id: id || 1, box: { x1: 0.3, y1: 0.3, x2: 0.5, y2: 0.7 }, state, flagCertain }]);
+  return boxesAt(tl, at)[0].state;
+}
+
+test('hindsight clear: an unsure cover opens early only when the same track is cleared in time, in shot, with no certain flag', () => {
+  const run = (v, cut) => hindsightState(v, 10.5, cut);
+  const unsure = [[10, 'blurred'], [11, 'blurred'], [12, 'blurred'], [13, 'cleared']];
+  assert.equal(run(unsure), 'blurred', 'off');
+  setHindsight(3000, 0);
+  try {
+    assert.equal(run(unsure), 'cleared');
+    assert.equal(run(unsure, 12.5), 'blurred', 'a cut between');
+    assert.equal(run([[10, 'blurred'], [11, 'blurred'], [12, 'blurred', true], [13, 'cleared']]), 'blurred', 'a certain flag between');
+    assert.equal(run([[10, 'blurred'], [11, 'blurred', true], [13, 'cleared']]), 'blurred', 'a certain flag at B');
+    assert.equal(run([[10, 'blurred'], [11, 'blurred'], [12, 'cleared', false, 2]]), 'blurred', 'somebody else cleared');
+    assert.equal(run([[10, 'blurred'], [11, 'blurred'], [14.5, 'cleared']]), 'blurred', 'too late');
+  } finally { setHindsight(0, 0); }
+});
+
+test('hindsight cover: a cleared track is covered ahead of a certain opposite read of it, and of nothing less', () => {
+  const run = (v, cut) => hindsightState(v, 10.5, cut);
+  const later = [[10, 'cleared'], [11, 'cleared'], [12, 'cleared'], [13, 'blurred', true]];
+  assert.equal(run(later), 'cleared', 'off');
+  setHindsight(0, 3000);
+  try {
+    assert.equal(run(later), 'blurred');
+    assert.equal(run(later, 12.5), 'cleared', 'a cut between');
+    assert.equal(run([[10, 'cleared'], [11, 'cleared'], [12, 'blurred', false]]), 'cleared', 'an unsure read');
+    assert.equal(run([[10, 'cleared'], [11, 'cleared'], [12, 'blurred', true, 2]]), 'cleared', 'somebody else');
+  } finally { setHindsight(0, 0); }
 });

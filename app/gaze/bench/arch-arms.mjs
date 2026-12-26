@@ -1085,6 +1085,9 @@ export function makeArms(mod) {
         obs = dedupeObservations(obs);
         tracks = updatePersonTracks(tracks, obs, dt, held);
         if (o.hold) held = tracks.nullHeld || [];
+        // A bench of what is PRESENTED needs the tracks themselves, at the
+        // frames where the app would have made a snapshot (hindsight.mjs).
+        if (o.onTracks) o.onTracks({ fi, t: fr.t, tracks, cut: cutHere, verdict: fr._labelFaces === undefined || fr !== fr0 });
         out.push(frameOut(fr, tracks));
       }
       // Reported on the result so an arm cannot claim a measured extent
