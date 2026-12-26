@@ -406,6 +406,10 @@ test('init-entry: nothing unjudged is shown at an attach, in a seek, at 2x or af
   // The gap between cuts is kept in media time, the same frame is not read twice.
   assert.match(fn('gateAhead'), /\(got\[gi\]\.t - lastCutMedia\) \* 1000 < sceneGate\.CUT_MIN_GAP_MS/);
   assert.match(src, /judgedAt !== null && presenter\.newestMediaTime\(\) === judgedAt\) return;/);
+  // Paused under the cover, passes go on until it lifts; paused otherwise, none.
+  assert.match(fn('sampleOnce'), /video\.paused && !pausedCovered\(\)/);
+  assert.match(fn('pausedCovered'), /presenter\.ahead && lateCoverHolds\(\)/);
+  assert.equal(src.match(/watchPaused\(\);/g).length, 2, 'on a pause and on a skip while paused');
   // Never covered for good: no worker or no verdicts, and the delay line has it.
   assert.match(src, /if \(!workerVideo\(\)\) presenter\.giveUp\('no worker'\);\s*else if \(coveredSince !== null && now - coveredSince > AHEAD_COVER_MAX_MS\) presenter\.giveUp/);
   // A second cut inside the gap is still told to the timeline.

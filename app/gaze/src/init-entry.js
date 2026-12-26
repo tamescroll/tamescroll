@@ -4271,8 +4271,26 @@ if (
       }
     }
 
+    // PAUSED UNDER THE COVER. Whoever skips and pauses wants to look at that
+    // picture, and with no pass it stayed blurred whole until they played
+    // (old Redmi, 5 of 5). The look-ahead can judge it standing still: the
+    // frame on screen, then one ahead, and the cover lifts by its own rule.
+    var pausedTimer = null;
+    function pausedCovered() {
+      return !!(video.paused && !video.ended && presenter && presenter.ahead && lateCoverHolds());
+    }
+    function watchPaused() {
+      if (pausedTimer !== null) return;
+      pausedTimer = setInterval(function () {
+        if (!failed && !dead && pausedCovered()) sampleOnce();
+        else {
+          clearInterval(pausedTimer);
+          pausedTimer = null;
+        }
+      }, 250);
+    }
     function sampleOnce() {
-      if (failed || dead || video.paused || document.hidden) return;
+      if (failed || dead || (video.paused && !pausedCovered()) || document.hidden) return;
       if (isPlayer && !playerBlurOn) return;
       // A FEED PREVIEW DURING A SCROLL IS NOT WORTH A PASS. m.youtube
       // plays its feed previews into the SHARED player, so scrolling the
@@ -5676,6 +5694,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
         // — the landed frame is unknown, so cover it whole. The first
         // pass after play replaces this with real patches.
         if (useRegionVideo) coverVideo();
+        watchPaused();
       } else {
         if (presenter && presenter.ahead) coverVideo();
         sampleOnce();
@@ -5685,6 +5704,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
     // overlay extrapolator would keep sliding/scaling patches over a
     // frozen frame (owner edge-case ask 2026-08-24).
     video.addEventListener('pause', function () {
+      watchPaused();
       for (var i = 0; i < videoTracks.length; i++) {
         videoTracks[i].vx = 0;
         videoTracks[i].vy = 0;
