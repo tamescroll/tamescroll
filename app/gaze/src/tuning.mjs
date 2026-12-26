@@ -33,6 +33,7 @@ import * as delayCore from './delay-core.mjs';
 import * as playerSwitch from './player-switch.mjs';
 import * as nativeClient from './native-client.mjs';
 import * as faceTiles from './face-tiles.mjs';
+import * as personLook from './person-look.mjs';
 import * as genderInput from './gender-input.mjs';
 import * as videoRegion from './video-region.mjs';
 import * as perf from './perf.mjs';
@@ -371,6 +372,9 @@ var SPEC = {
   // picture, so small faces are found (face-tiles.mjs). Native engine
   // only. Decides which faces are judged: his call, like the bars.
   IMG_FACE_TILES: [0, 1, function (v) { faceTiles.setImgFaceTiles(v); }],
+  // Ask the body model who is in the picture and look closer at anybody
+  // whose face was missed (person-look.mjs). His call too.
+  IMG_PERSON_LOOK: [0, 1, function (v) { personLook.setImgPersonLook(v); }],
   // NATIVE INFERENCE (plan 2026-09-02-native-inference). 1 = the player
   // runs its models through the TFLite engine Kotlin hands the page a
   // port for (Redmi: 255ms a verdict against 922 on WebGL); 0 = that port
@@ -491,6 +495,7 @@ var GETTERS = {
   CUT_PERSON_LOOK: function () { return personSkip.CUT_PERSON_LOOK; },
   DELAY_MS: function () { return delayCore.DELAY_MS; },
   IMG_FACE_TILES: function () { return faceTiles.IMG_FACE_TILES; },
+  IMG_PERSON_LOOK: function () { return personLook.IMG_PERSON_LOOK; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
   NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },
   RENDER_EVERY: function () { return videoRegion.RENDER_EVERY; },

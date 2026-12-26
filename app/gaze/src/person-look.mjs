@@ -38,3 +38,11 @@ export function looksFor(persons, faces) {
       return r && r.x2 > r.x1 && r.y2 > r.y1;
     });
 }
+
+// 1 = pictures get the body model and the closer look, on the native
+// engine; 0 = faces only. It decides who is found, so it ships off until
+// it is measured against labels.
+export var IMG_PERSON_LOOK = 0;
+export function setImgPersonLook(v) {
+  IMG_PERSON_LOOK = v > 0 ? 1 : 0;
+}
