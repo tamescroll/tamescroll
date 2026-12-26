@@ -1340,9 +1340,12 @@ function matchedStep(t, obs, dt) {
       // here it would be wiped by every fast pass and the head-scaled top
       // pad would revert to the body fraction one frame after it applied.
       headH: t.headH,
-      headX: t.headX,
+      // The head moves with the box, both ways. headX stayed behind while
+      // headY followed, so a track that had once taken its neighbour's head
+      // was clamped off its own face (old Redmi, NWoT1ZVd1Lo 742s).
+      headX: obs.box && typeof obs.box.headX === 'number' ? obs.box.headX : t.headX,
       headY: pickHeadY(obs, t),
-      headW: t.headW,
+      headW: obs.box && typeof obs.box.headW === 'number' ? obs.box.headW : t.headW,
       core: pickCore(obs, t),
       coreFresh: coreFresh(obs),
       // Previous OBSERVED size, for the S11 size-step probe. Measured on

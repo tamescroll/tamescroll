@@ -1666,3 +1666,13 @@ test('DEDUPE_COVER: her read is not thrown away for being close to his', () => {
     }
   } finally { pt.setDedupeCover(ships); }
 });
+
+test('a position pass moves the whole head, not only its height', () => {
+  const at = (headX) => ({ ...boxA, headX, headY: 0.2, headW: 0.1, headH: 0.12 });
+  let tracks = updatePersonTracks([], [obs(at(0.2), true, true)], 250);
+  tracks = updatePersonTracks(tracks, [{ box: { ...at(0.3), headY: 0.25 }, positionOnly: true }], 250);
+  assert.deepEqual([tracks[0].headX, tracks[0].headY], [0.3, 0.25]);
+  // A body found without its head keeps the head the track had.
+  tracks = updatePersonTracks(tracks, [{ box: { ...boxA }, positionOnly: true }], 250);
+  assert.equal(tracks[0].headX, 0.3);
+});
