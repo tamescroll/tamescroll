@@ -1959,6 +1959,16 @@ fn worker_prestart_script(mode: &str) -> String {
     if (m === null) m = "__TS_PRESTART_STAMP__";
     window.__TS_PRESTART_HINT = m;
     if (m !== "smart") return;
+    // Android, second page on: the native engine is already loaded and
+    // judges the thumbnails, so four more models on the GPU buy nothing.
+    // The bundle starts a worker itself if the engine does not answer.
+    try {
+      if (/(^|\.)youtube\.com$/.test(location.hostname) && window.TsNativePort &&
+          TsNativePort.imagesReady && TsNativePort.imagesReady()) {
+        window.__TS_NATIVE_WARM = 1;
+        return;
+      }
+    } catch (e) {}
     // The query is what gets past www.youtube's service worker, which
     // answers our bare path with its own 404 (see synthetic-url.mjs).
     var u = location.origin + "/__tamescroll/gaze-page.js?v=1";
@@ -4569,6 +4579,12 @@ mod tests {
         // Same url the client adopts from, and the model-free artifact.
         assert!(js.contains("/__tamescroll/gaze-page.js"));
         assert!(js.contains("__TS_GAZE_PREWORKER"));
+        // A warm native engine is asked for on YouTube only (it is bound
+        // nowhere else), after the mode note and before the worker.
+        let warm = js.find("TsNativePort.imagesReady()").expect("warm check");
+        assert!(js.contains("youtube\\.com$/.test(location.hostname)"));
+        assert!(js.find("!== \"smart\"").unwrap() < warm);
+        assert!(warm < js.find("new Worker(u)").unwrap());
     }
 
     /// INLINE MODELS FOLLOW THE MODE: only women/men run a model, so off

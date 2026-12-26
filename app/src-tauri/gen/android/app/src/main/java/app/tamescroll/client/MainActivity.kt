@@ -2624,6 +2624,12 @@ class MainActivity : TauriActivity() {
         bindNativeInfer(view, view.url ?: "")
       }
     }
+
+    /** Is the engine already loaded with every thumbnail model? The
+     * document-start script asks before starting a WebGL worker that a
+     * warm engine would never use (lib.rs worker_prestart_script). */
+    @JavascriptInterface
+    fun imagesReady(): Boolean = nativeInfer?.imagesReady == true
   }
 
   override fun onDestroy() {

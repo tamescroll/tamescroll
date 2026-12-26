@@ -224,14 +224,26 @@ def stage_model_json(name, source=None):
     stage_dir = os.path.join(STAGE_DIR, source)
     os.makedirs(stage_dir, exist_ok=True)
     for g in model_json["weightsManifest"]:
-        for p in g["paths"]:
-            shutil.copyfile(src_bin, os.path.join(stage_dir, p))
+        # The shipped .bin holds every shard joined together (the NSFW
+        # model was published in two), so it is ONE path here. Copying it
+        # to each shard name would double the weights.
+        g["paths"] = g["paths"][:1]
+        shutil.copyfile(src_bin, os.path.join(stage_dir, g["paths"][0]))
     staged_json = os.path.join(stage_dir, f"{source}.json")
     with open(staged_json, "w", encoding="utf-8") as f:
         json.dump(model_json, f)
     return staged_json
 
 MODELS = {
+    # Ships as assets/models/nsfw.tflite: copy the -f16 output under that
+    # name (NativeInfer.kt NSFW_ASSET). The f16 file is weights only; the
+    # engine still computes it in fp32.
+    "nsfw-mobilenet-v2-mid": {
+        "input_name": "input",
+        "input_shape": [1, 224, 224, 3],
+        "input_dtype": tf.float32,
+        "outputs": ["Identity:0"],
+    },
     "blazeface": {
         "input_name": "input",
         "input_shape": [1, 256, 256, 3],

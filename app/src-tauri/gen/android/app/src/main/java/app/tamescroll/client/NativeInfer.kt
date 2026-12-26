@@ -61,6 +61,14 @@ class NativeInfer(private val ctx: Context) {
     // rebase across this swap.
     private val MODEL_ASSET = mapOf(1 to "blazeface", 2 to "faceres", 3 to "movenet-heads")
     private val MODEL_REPORT_NAME = mapOf(1 to "blazeface", 2 to "faceres", 3 to "movenet")
+    // The thumbnail classifier (2026-12-26). OPTIONAL and kept out of the
+    // two maps above on purpose: a build without the asset, or a phone it
+    // will not load on, must still serve the player exactly as before.
+    // The page learns it is there from the ready message's model list and
+    // only then sends thumbnails here (image-router.mjs). fp32: its parity
+    // was measured there, and it is a small model.
+    private const val NSFW_ID = 4
+    private const val NSFW_ASSET = "nsfw"
     // PartitionedCall:<slot> -> expected channel count, keyed by the
     // slot each tensor name resolves to (HEADS-REPORT.md section 1):
     // 0 centre[1], 1 kptHeat[17], 2 kptRegress[34], 3 kptOffset[34],
@@ -124,6 +132,10 @@ class NativeInfer(private val ctx: Context) {
   private val handler = Handler(thread.looper)
   private val models = HashMap<Int, LoadedModel>()
   private var loadState = 0 // 0 loading, 1 ready, 2 failed
+  /** True once every model a thumbnail needs is loaded. Read by the
+   * document-start script through NativePortBridge, off this thread. */
+  @Volatile var imagesReady = false
+    private set
   private var loadWhy = ""
   private var initMs = 0
   private var port: WebMessagePortCompat? = null
@@ -204,6 +216,12 @@ class NativeInfer(private val ctx: Context) {
     val t0 = SystemClock.elapsedRealtimeNanos()
     try {
       for ((id, asset) in MODEL_ASSET) models[id] = loadModel(id, asset)
+      try {
+        models[NSFW_ID] = loadModel(NSFW_ID, NSFW_ASSET)
+        imagesReady = true
+      } catch (e: Throwable) {
+        Log.w(TAG, "nsfw model unavailable, thumbnails stay on the worker: " + e.message)
+      }
       initMs = ((SystemClock.elapsedRealtimeNanos() - t0) / 1e6).toInt()
       loadState = 1
       if (port != null) postReady()
@@ -1035,6 +1053,16 @@ class NativeInfer(private val ctx: Context) {
           p += 4
         }
       }
+      NSFW_ID -> {
+        // [0,1], as detector.isNsfw feeds the same graph.
+        val fb = buf.asFloatBuffer()
+        for (i in 0 until n) {
+          fb.put((src[p].toInt() and 0xFF) / 255f)
+          fb.put((src[p + 1].toInt() and 0xFF) / 255f)
+          fb.put((src[p + 2].toInt() and 0xFF) / 255f)
+          p += 4
+        }
+      }
       2 -> {
         val fb = buf.asFloatBuffer()
         for (i in 0 until n) {
@@ -1126,7 +1154,8 @@ class NativeInfer(private val ctx: Context) {
 
   // Worst of the three, per the plan: 'cpu' if any model landed on
   // CPU, else 'gpu' (an 'npu' backend counts as gpu-or-better here).
-  private fun worstBackend(): String = if (models.values.any { it.backend == "cpu" }) "cpu" else "gpu"
+  private fun worstBackend(): String =
+    if (MODEL_REPORT_NAME.keys.any { models[it]?.backend == "cpu" }) "cpu" else "gpu"
 
   // HOW MANY MODELS ARE OFF THE CPU, because `backend` above is the
   // WORST of the three and one straggler paints the whole field "cpu".
@@ -1135,7 +1164,7 @@ class NativeInfer(private val ctx: Context) {
   // said "cpu", which is why he reported the app was ignoring his GPU.
   // Worst-of stays (it is the conservative reading and older builds are
   // compared against it); this says how much of the engine it hides.
-  private fun offCpuCount(): Int = models.values.count { it.backend != "cpu" }
+  private fun offCpuCount(): Int = MODEL_REPORT_NAME.keys.count { models[it] != null && models[it]?.backend != "cpu" }
 
   // The NNAPI arm's reasons. `npuState()` collapses "refused to
   // construct", "took no nodes", "disagreed" and "merely slower" into
@@ -1159,6 +1188,10 @@ class NativeInfer(private val ctx: Context) {
       if (models[id]?.decoder != null) outs.put("movenet-decoded")
       else models[id]?.outputNames?.forEach { outs.put(it) }
       modelsJson.put(JSONObject().put("id", id).put("name", name).put("outputs", outs))
+    }
+    if (models[NSFW_ID] != null) {
+      modelsJson.put(JSONObject().put("id", NSFW_ID).put("name", NSFW_ASSET)
+        .put("backend", models[NSFW_ID]?.backend ?: "cpu"))
     }
     val msg = JSONObject()
       .put("type", "native-ready")
@@ -1194,6 +1227,7 @@ class NativeInfer(private val ctx: Context) {
   }
 
   private fun releaseModels() {
+    imagesReady = false
     for (m in models.values) closeModel(m)
     models.clear()
   }

@@ -41,6 +41,7 @@ import {
 import { generateAnchors, facesFromRows, genderReadsFromOutputs, FACE_MIN_CONFIDENCE } from './face-decode.mjs';
 
 import { synthetic } from './synthetic-url.mjs';
+import { nsfwFromScores } from './nsfw-rule.mjs';
 export var INPUT_SIZE = 256; // matches the embedded face model's fixed input shape
 export var NSFW_INPUT_SIZE = 224; // MobileNetV2Mid fixed input shape
 export var GENDER_INPUT_SIZE = 224; // faceres (HSE-FaceRes) fixed input shape
@@ -700,10 +701,7 @@ export async function isNsfw(model, pixelSource, sharedImg) {
   } finally {
     tf.dispose(scores);
   }
-  var hentai = data[1];
-  var porn = data[3];
-  var sexy = data[4];
-  return porn + hentai > 0.5 || sexy > 0.8;
+  return nsfwFromScores(data);
 }
 
 // Anchor generation (adapted from vladmandic/human, MIT) lives in
