@@ -247,6 +247,11 @@ var META = {
     desc: 'Run the models through the phone’s own engine instead of the browser. Off falls back to the web worker.',
     bool: true,
   },
+  IMG_FACE_TILES: {
+    group: 'advanced', label: 'Closer look at small faces',
+    desc: 'Read wide thumbnails a second time in two halves, so small faces in group shots are found. Costs a little more per thumbnail.',
+    bool: true,
+  },
   LOOKAHEAD: {
     group: 'advanced', label: 'Check the video ahead',
     desc: 'Check the video a moment before it plays, so nothing is held back or redrawn. Off uses the delayed picture instead.',
