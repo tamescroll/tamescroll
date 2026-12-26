@@ -126,7 +126,7 @@ import * as delayCore from './delay-core.mjs';
 import { playerBlurWanted, isPhoneUa, playerSwitchShown } from './player-switch.mjs';
 import { attachDelay } from './delay-presenter.mjs';
 import { attachDelayGl, PRESENTER_GL } from './gl-presenter.mjs';
-import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD } from './lookahead.mjs';
+import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, passThreads } from './lookahead.mjs';
 import * as perf from './perf.mjs';
 import { needsGenderWait, wantsGenderPreload, mustRejudgeWithNsfw } from './gender-wait.mjs';
 import * as codecProbe from './codec-probe.mjs';
@@ -2762,6 +2762,12 @@ if (
       var aspect = video.videoWidth / (video.videoHeight || 1);
       var askPersons = wantPersons();
       if (workerVideo()) {
+        // Passes never overlap, so this holds for the whole of this one.
+        if (nativeVideo()) {
+          var threads = presenter && presenter.ahead ? passThreads(presenter.leadMs()) : 0;
+          nativeClient.setVideoThreads(threads);
+          bumpLife(threads ? 'passesOnCpu' : 'passesOnGpu');
+        }
         // createImageBitmap replaces the synchronous fromPixels(video)
         // texture upload -- it is async and the bitmap is TRANSFERRED,
         // so the only main-thread work a pass now costs is asking.

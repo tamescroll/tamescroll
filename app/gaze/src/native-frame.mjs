@@ -104,6 +104,8 @@ export function parseReady(str) {
       // compatibility list's answer, whether a delegate was built, and
       // what the post-ready GPU trial measured. Report-only.
       gpu: msg.gpu && typeof msg.gpu === 'object' ? msg.gpu : null,
+      // 2026-12-26: this engine can answer from its CPU copies.
+      cpuLane: msg.cpuLane === 1,
     };
   }
   if (msg.type === 'native-failed') {

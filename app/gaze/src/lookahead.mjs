@@ -34,7 +34,32 @@ export function setLookahead(v) {
 // for this lead, so it is sized for the work. At 1500 the newest verdict
 // on the old Redmi (one pass a second, 0.35s each) sat on the playhead,
 // and hundreds of presented frames ran past it onto a held box.
-export var LEAD_MS = 2500;
+//
+// 4500 since the passes moved to the CPU (LOOKAHEAD_CPU): there a pass
+// takes 0.6s, sometimes 1.7s, about 1.3s apart, and all of that has to fit
+// between the scan and the playhead. OTA; read when a video attaches.
+export var LEAD_MS = 4500;
+export function setLeadMs(v) {
+  LEAD_MS = v;
+}
+
+// CPU threads for the look-ahead's passes; 0 = the GPU, as every other
+// pass. On the old Redmi (2026-12-26, 120s an arm) GPU passes cost a
+// playing video 9.95% of its frames and CPU passes 2.85%, against 1% with
+// no blur at all: the video and the inference share one small GPU. Same
+// models at full precision, so not an exposure dial.
+export var LOOKAHEAD_CPU = 4;
+export function setLookaheadCpu(v) {
+  LOOKAHEAD_CPU = Math.round(v);
+}
+// Straight after a seek the lead is still being earned and the next frames
+// have no verdict yet. Until it reaches this the GPU answers, faster.
+export var CPU_MIN_LEAD_MS = 2500;
+
+/** Threads for a pass starting now, given the lead it has to work in. */
+export function passThreads(leadMs) {
+  return leadMs >= CPU_MIN_LEAD_MS ? LOOKAHEAD_CPU : 0;
+}
 
 // 426x240 and under.
 var SMALL_PX = 432 * 256;
@@ -562,6 +587,11 @@ export function attachLookahead(video, opts) {
     },
     newestMediaTime: function () {
       return latestAt;
+    },
+    /** How long until the newest scanned frame is on screen. */
+    leadMs: function () {
+      if (latestAt === null) return 0;
+      return ((latestAt - video.currentTime) * 1000) / (video.playbackRate || 1);
     },
     requestVerdictFrame: requestVerdictFrame,
     /** What a re-crop of the last verdict frame must be cut from. */

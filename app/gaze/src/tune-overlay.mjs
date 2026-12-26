@@ -257,6 +257,16 @@ var META = {
     desc: 'Check the video a moment before it plays, so nothing is held back or redrawn. Off uses the delayed picture instead.',
     bool: true, nextDoc: true,
   },
+  LOOKAHEAD_CPU: {
+    group: 'advanced', label: 'Processor threads for videos',
+    desc: 'How many processor threads check the video ahead. 0 uses the graphics chip, which is faster per check but makes the video stutter.',
+    dp: 0, step: 1,
+  },
+  LOOKAHEAD_LEAD_MS: {
+    group: 'advanced', label: 'How far ahead to check',
+    desc: 'How long before a moment plays it is checked. Longer gives slow phones more time.',
+    dp: 0, step: 500, nextDoc: true,
+  },
   NATIVE_IMAGES: {
     group: 'advanced', label: 'Native engine for thumbnails',
     desc: 'Check thumbnails on the phone’s own engine too. Off sends them back to the web worker.',

@@ -377,6 +377,11 @@ var SPEC = {
   // picture back. Reachable only while PLAYER_VIDEO_BLUR is on; 0 = the
   // delay line. Falls back to it by itself where it cannot run.
   LOOKAHEAD: [0, 1, function (v) { lookahead.setLookahead(v); }],
+  // CPU threads for its passes, 0 = on the GPU (lookahead.mjs).
+  LOOKAHEAD_CPU: [0, 4, function (v) { lookahead.setLookaheadCpu(v); }],
+  // How far ahead it scans. Under 1500 verdicts land after their frames;
+  // past 8000 phones often have not downloaded that far.
+  LOOKAHEAD_LEAD_MS: [1500, 8000, function (v) { lookahead.setLeadMs(v); }],
   // NATIVE INFERENCE (plan 2026-09-02-native-inference). 1 = the player
   // runs its models through the TFLite engine Kotlin hands the page a
   // port for (Redmi: 255ms a verdict against 922 on WebGL); 0 = that port
@@ -498,6 +503,8 @@ var GETTERS = {
   DELAY_MS: function () { return delayCore.DELAY_MS; },
   IMG_FACE_TILES: function () { return faceTiles.IMG_FACE_TILES; },
   LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
+  LOOKAHEAD_CPU: function () { return lookahead.LOOKAHEAD_CPU; },
+  LOOKAHEAD_LEAD_MS: function () { return lookahead.LEAD_MS; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
   NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },
   RENDER_EVERY: function () { return videoRegion.RENDER_EVERY; },

@@ -124,6 +124,10 @@ export function createNativeClient(port, opts) {
   // worker-client's waitMs: a caller takes a delta across its own pass
   // and subtracts it from the main-thread budget it charges.
   var waitTotal = 0;
+  // Threads the player's requests ask the CPU copies for; 0 = the shipping
+  // engine (GPU where the phone has one).
+  var videoThreads = 0;
+  var cpuSent = 0;
   var crops = new Map(); // cid -> { bitmap, at }
   var nextCrop = 1;
 
@@ -204,12 +208,17 @@ export function createNativeClient(port, opts) {
 
   // One request, one reply, matched by reqId. `rgba` is transferred
   // (zero-copy) -- the caller must not read it again after calling this.
-  function send(modelId, w, h, rgba) {
+  //
+  // `video` marks a request the player made: those go to the engine's CPU
+  // copies while setVideoThreads has asked for them.
+  function send(modelId, w, h, rgba, video) {
     if (state.dead) return Promise.reject(new Error('native dead'));
     var reqId = nextReqId++;
+    var lane = video && state.cpuLane ? videoThreads : 0;
+    if (lane) cpuSent++;
     var buf;
     try {
-      buf = encodeRequest(reqId, modelId, w, h, rgba);
+      buf = encodeRequest(reqId, modelId + (lane << 8), w, h, rgba);
     } catch (e) {
       return Promise.reject(e);
     }
@@ -297,6 +306,7 @@ export function createNativeClient(port, opts) {
         state.backends = msg.backends || null;
         state.npu = typeof msg.npu === 'string' ? msg.npu : 'absent';
         state.gpu = msg.gpu || null;
+        state.cpuLane = !!msg.cpuLane;
         state.npuWhy = msg.npuWhy || null;
         state.nGpu = typeof msg.nGpu === 'number' ? msg.nGpu : -1;
         // ALWAYS sent (phase-n, the CONFIG leak): the engine outlives
@@ -526,8 +536,8 @@ export function createNativeClient(port, opts) {
       }
       return Promise.reject(e);
     }
-    var personReq = wantPersons ? send(MODEL_MOVENET, PERSON_SIZE, PERSON_SIZE, rgba) : Promise.resolve(null);
-    var faceReq = withFaces ? send(MODEL_BLAZEFACE, PERSON_SIZE, PERSON_SIZE, rgba) : Promise.resolve(null);
+    var personReq = wantPersons ? send(MODEL_MOVENET, PERSON_SIZE, PERSON_SIZE, rgba, true) : Promise.resolve(null);
+    var faceReq = withFaces ? send(MODEL_BLAZEFACE, PERSON_SIZE, PERSON_SIZE, rgba, true) : Promise.resolve(null);
     return Promise.all([personReq, faceReq])
       .then(function (r) {
         var personReply = r[0];
@@ -593,7 +603,7 @@ export function createNativeClient(port, opts) {
       return Promise.reject(e);
     }
     var asks = [rgba].concat(parts).map(function (px) {
-      return send(MODEL_BLAZEFACE, FACE_SIZE, FACE_SIZE, px);
+      return send(MODEL_BLAZEFACE, FACE_SIZE, FACE_SIZE, px, !soft);
     });
     return Promise.all(asks).then(
       function (replies) {
@@ -624,7 +634,7 @@ export function createNativeClient(port, opts) {
     var reqs = boxes.map(function (b) {
       var sq = squareBox(b, c.bitmap.width, c.bitmap.height);
       var rgba = drawSquareCrop(c.bitmap, sq, c.soft);
-      return send(MODEL_FACERES, GENDER_SIZE, GENDER_SIZE, rgba);
+      return send(MODEL_FACERES, GENDER_SIZE, GENDER_SIZE, rgba, !c.soft);
     });
     return Promise.all(reqs).then(function (replies) {
       return { reads: assembleGenderReads(replies, boxes) };
@@ -657,7 +667,7 @@ export function createNativeClient(port, opts) {
     var reqs = boxes.map(function (b) {
       var sq = squareBox(b, pix.width, pix.height);
       var rgba = drawSquareCrop(pix, sq);
-      return send(MODEL_FACERES, GENDER_SIZE, GENDER_SIZE, rgba);
+      return send(MODEL_FACERES, GENDER_SIZE, GENDER_SIZE, rgba, true);
     });
     return Promise.all(reqs)
       .then(function (replies) {
@@ -709,6 +719,14 @@ export function createNativeClient(port, opts) {
   return {
     ready: ready,
     configure: configure,
+    /** Where the player's next requests run: 1-4 = that many CPU threads,
+     * 0 = the shipping engine. An engine without the copies ignores it. */
+    setVideoThreads: function (n) {
+      videoThreads = Math.max(0, Math.min(4, Math.round(n) || 0));
+    },
+    cpuRequests: function () {
+      return cpuSent;
+    },
     backend: function () {
       return state.backend;
     },

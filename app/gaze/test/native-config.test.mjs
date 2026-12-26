@@ -104,3 +104,28 @@ test('the mask is clamped to 0..7 and the CONFIG ack resolves like any reply', a
   await p;
   assert.equal(client.dead(), false);
 });
+
+test('CPU lane: the player\'s requests carry the thread count, a thumbnail\'s never do, and an engine without the lane is left alone', async () => {
+  nc.setNativeCpuMask(0);
+  nc.setNativeNpu(0);
+  const bmp = () => ({ width: 256, height: 256, close() {} });
+  FakeCtx.prototype.getImageData = (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+  async function asked(ready, threads, go) {
+    const port = makeFakePort();
+    const client = nc.createNativeClient(port);
+    port.emit(ready);
+    await client.ready;
+    client.setVideoThreads(threads);
+    go(client).catch(() => {});
+    const ids = port.sent.slice(1).map((b) => header(b).modelId);
+    client.terminate();
+    return ids;
+  }
+  const lane = JSON.stringify({ ...JSON.parse(READY), cpuLane: 1 });
+  const video = (c) => c.videoFrame(bmp(), 1, [], true, true);
+  assert.deepEqual(await asked(lane, 3, video), [3 + 0x300, 1 + 0x300]);
+  assert.deepEqual(await asked(lane, 0, video), [3, 1]);
+  assert.deepEqual(await asked(lane, 3, (c) => c.cropFaces(bmp(), true)), [1]);
+  assert.deepEqual(await asked(lane, 3, (c) => c.cropFaces(bmp())), [1 + 0x300]);
+  assert.deepEqual(await asked(READY, 3, video), [3, 1]);
+});

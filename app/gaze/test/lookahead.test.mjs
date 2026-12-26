@@ -222,3 +222,11 @@ test('feed.has: a stream counts only once there is something to decode', () => {
 test('the scan leads by more than the delay line does unless told otherwise', () => {
   assert.ok(LEAD_MS >= 2000);
 });
+
+test('a pass goes to the CPU only once the lead can absorb it', async () => {
+  const la = await import('../src/lookahead.mjs');
+  assert.equal(la.passThreads(0), 0);
+  assert.equal(la.passThreads(la.CPU_MIN_LEAD_MS - 1), 0);
+  assert.equal(la.passThreads(la.CPU_MIN_LEAD_MS), la.LOOKAHEAD_CPU);
+  assert.ok(la.LEAD_MS > la.CPU_MIN_LEAD_MS, 'or no pass would ever qualify');
+});
