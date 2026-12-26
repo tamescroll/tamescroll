@@ -126,7 +126,6 @@ import * as delayCore from './delay-core.mjs';
 import { playerBlurWanted, isPhoneUa, playerSwitchShown } from './player-switch.mjs';
 import { attachDelay } from './delay-presenter.mjs';
 import { attachDelayGl, PRESENTER_GL } from './gl-presenter.mjs';
-import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD } from './lookahead.mjs';
 import * as perf from './perf.mjs';
 import { needsGenderWait, wantsGenderPreload, mustRejudgeWithNsfw } from './gender-wait.mjs';
 import * as codecProbe from './codec-probe.mjs';
@@ -497,27 +496,6 @@ if (
     }
   } catch (e) {
     /* storage refused (private mode, partitioning): no prestart, no harm */
-  }
-
-  // The same note for the look-ahead's copy of the video bytes
-  // (media-tap.js), which has to start before this script exists. Only a
-  // page that can use it keeps one.
-  var wantsFeed =
-    window.__TS_GAZE_MODE === 'smart' && playerSwitchShown() && LOOKAHEAD === 1;
-  try {
-    var ahead = wantsFeed ? '1' : '0';
-    if (sessionStorage.getItem('tsLookahead') !== ahead) sessionStorage.setItem('tsLookahead', ahead);
-  } catch (e) {
-    /* storage refused: the tap goes by the tuning payload */
-  }
-  var mediaFeed = null;
-  try {
-    var takeTap = window.__TS_TAKE_MEDIA_TAP;
-    var tap = typeof takeTap === 'function' ? takeTap() : null;
-    if (tap && wantsFeed) mediaFeed = createFeed(tap);
-    else if (tap) tap.stop();
-  } catch (e) {
-    mediaFeed = null;
   }
 
   if (!plan.boot) return;
@@ -2255,9 +2233,6 @@ if (
     // PRESENTER_GL: once the GL presenter refuses or loses its context on
     // this video, the 2D presenter owns it for good (no retry loop).
     var glRefused = false;
-    // LOOKAHEAD: the same rule. Once the scan cannot run on this stream
-    // the delay line has it until the next one.
-    var aheadRefused = false;
     var timeline = makeTimeline(0);
     // Media time of the frame the pass in flight was judged on
     // (verdictBusy serialises passes, so one slot is enough).
@@ -2275,8 +2250,6 @@ if (
     // puts that frame on the new-shot side.
     function cutMediaTime() {
       var newest = presenter ? presenter.newestMediaTime() : null;
-      // The gate sampled the scan, so the cut is where the scan is.
-      if (presenter && presenter.ahead && typeof newest === 'number') return newest;
       return typeof newest === 'number' ? Math.min(video.currentTime, newest) : video.currentTime;
     }
     // The gate only knows the cut lies in (previous sample, this sample];
@@ -2301,57 +2274,12 @@ if (
     function delayWanted() {
       return isPlayer && useRegionVideo && !feedPreview() && delayCore.DELAY_MS > 0;
     }
-    function aheadPossible() {
-      return LOOKAHEAD === 1 && !!mediaFeed && !aheadRefused && workerVideo();
-    }
-    // A quality change empties the element before the new stream's bytes
-    // reach us, and a pass already in flight can finish in that gap.
-    // Attaching then finds nothing and put the video on the delay line for
-    // good (old Redmi, 2026-12-26). The video is covered while this holds.
-    var AHEAD_WAIT_MS = 3000;
-    var aheadWaitFrom = null;
-    function awaitingStream() {
-      if (!aheadPossible() || mediaFeed.has(video)) {
-        aheadWaitFrom = null;
-        return false;
-      }
-      var at = performance.now();
-      if (aheadWaitFrom === null) aheadWaitFrom = at;
-      return at - aheadWaitFrom < AHEAD_WAIT_MS;
-    }
-    function keepMs() {
-      return (presenter && presenter.ahead ? LEAD_MS : delayCore.DELAY_MS) + 2000;
-    }
     function delayAttach() {
       if (presenter || !delayWanted()) return;
       var host = video.closest ? video.closest('#movie_player') : null;
       if (!host) return;
       var p = null;
-      if (aheadPossible() && mediaFeed.has(video)) {
-        p = attachLookahead(video, {
-          feed: mediaFeed,
-          onLost: function (why) {
-            // It has already detached itself. A new stream gets a fresh
-            // try on its first verdict; anything else goes to the delay
-            // line, cover first.
-            bumpLife(why === 'new stream' ? 'lookaheadStream' : 'lookaheadLost');
-            try {
-              window.__TS_LOOKAHEAD_WHY = String(why).slice(0, 90);
-            } catch (e) {}
-            if (presenter !== p) return;
-            delayDetach();
-            if (why === 'new stream') {
-              lateAttachPending = true;
-              return;
-            }
-            aheadRefused = true;
-            coverVideo();
-            delayAttach();
-          },
-        });
-        bumpLife(p ? 'lookaheadOn' : 'lookaheadNo');
-      }
-      if (!p && PRESENTER_GL === 1 && !glRefused) {
+      if (PRESENTER_GL === 1 && !glRefused) {
         p = attachDelayGl(video, host, {
           delayMs: delayCore.DELAY_MS,
           onLost: function (why) {
@@ -2380,7 +2308,7 @@ if (
       // PLAYBACK_SLOW poll (inert at 0): reads the decoder's own dropped
       // share every 5s, only ever on the watch player.
       slowDetach = perf.watchPlayback(video);
-      timeline = makeTimeline(keepMs());
+      timeline = makeTimeline(delayCore.DELAY_MS + 2000);
       videoRegion.setTimeline(video, function () {
         if (!presenter) return null;
         var m = presenter.presentedMediaTime();
@@ -2883,22 +2811,11 @@ if (
           gateCanvas.width = sceneGate.GATE_SIZE;
           gateCanvas.height = sceneGate.GATE_SIZE;
         }
-        var cur = null;
-        if (presenter && presenter.ahead) {
-          // The frame being judged is ahead of the one on screen, so its
-          // cuts are too.
-          cur = presenter.gateLuma();
-          if (!cur) {
-            prevLuma = null;
-            sceneState = 'motion';
-            return;
-          }
-        } else {
-          var g = gateCanvas.getContext('2d', { willReadFrequently: true });
-          g.drawImage(video, 0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE);
-          var d = g.getImageData(0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE).data;
-          cur = sceneGate.lumaGrid(d, sceneGate.GATE_SIZE * sceneGate.GATE_SIZE);
-        }
+        var g = gateCanvas.getContext('2d', { willReadFrequently: true });
+        g.drawImage(video, 0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE);
+        var d = g.getImageData(0, 0, sceneGate.GATE_SIZE, sceneGate.GATE_SIZE).data;
+        var n = sceneGate.GATE_SIZE * sceneGate.GATE_SIZE;
+        var cur = sceneGate.lumaGrid(d, n);
         if (prevLuma) {
           var lumaDelta = sceneGate.meanAbsDelta(prevLuma, cur);
           sceneState = sceneGate.classifyScene(lumaDelta);
@@ -3066,18 +2983,15 @@ if (
     // else the old canvas + getImageData. Both aspect-preserving
     // (square-stretch distorted faces — live regression 2026-08-24).
     function cropPersonPixels(region) {
-      // Look-ahead judged a frame that is not on screen yet: its crops
-      // come from that frame.
-      var src = (presenter && presenter.ahead && presenter.regionSource()) || video;
-      var vw = src === video ? video.videoWidth : src.width;
-      var vh = src === video ? video.videoHeight : src.height;
+      var vw = video.videoWidth;
+      var vh = video.videoHeight;
       var sw = Math.max(1, (region.x2 - region.x1) * vw);
       var sh = Math.max(1, (region.y2 - region.y1) * vh);
       var scale = ZOOM_CROP_SIZE / Math.max(sw, sh);
       var dw = Math.max(32, Math.round(sw * scale));
       var dh = Math.max(32, Math.round(sh * scale));
       if (hasImageBitmap) {
-        return createImageBitmap(src, region.x1 * vw, region.y1 * vh, sw, sh, {
+        return createImageBitmap(video, region.x1 * vw, region.y1 * vh, sw, sh, {
           resizeWidth: dw,
           resizeHeight: dh,
         });
@@ -3086,7 +3000,7 @@ if (
       zoomCanvas.width = dw;
       zoomCanvas.height = dh;
       var zctx = zoomCanvas.getContext('2d');
-      zctx.drawImage(src, region.x1 * vw, region.y1 * vh, sw, sh, 0, 0, dw, dh);
+      zctx.drawImage(video, region.x1 * vw, region.y1 * vh, sw, sh, 0, 0, dw, dh);
       return Promise.resolve(zctx.getImageData(0, 0, dw, dh));
     }
     // A gender read on pixels nothing will ask about twice: the
@@ -5240,17 +5154,7 @@ if (
                 // Same defect the image ring already carries a total for.
                 dbgSt.passesTotal = (dbgSt.passesTotal || 0) + 1;
                 if (wasVerdict) dbgSt.verdictsTotal = (dbgSt.verdictsTotal || 0) + 1;
-                if (
-                  wasVerdict && presenter && !presenter.ahead &&
-                  aheadPossible() && mediaFeed.has(video)
-                ) {
-                  // The stream turned up after all: leave the delay line.
-                  bumpLife('lookaheadBack');
-                  delayDetach();
-                  coverVideo();
-                  delayAttach();
-                }
-                if (wasVerdict && lateAttachPending && !awaitingStream()) {
+                if (wasVerdict && lateAttachPending) {
                   // First verdict: hand the video to the presenter. Its
                   // refill starts covered, so the only state between the
                   // whole-video blur and the first patch is another blur.
@@ -5548,7 +5452,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
       heldPersons = [];
       lastPassAt = 0;
       if (presenter) {
-        timeline = makeTimeline(keepMs());
+        timeline = makeTimeline(delayCore.DELAY_MS + 2000);
         presenter.cover(true);
       }
       // New stream = new scene: forget the luma baseline and re-enable
@@ -5558,8 +5462,6 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
       sceneState = 'motion';
       lastCutAt = 0;
       directPersonOk = true;
-      aheadRefused = false;
-      aheadWaitFrom = null;
       // The person-skip back-off is per-STREAM evidence: "MoveNet has
       // admitted nobody for three passes running" is a statement about
       // the footage, and a new stream makes it stale. Without this the

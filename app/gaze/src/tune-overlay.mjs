@@ -252,11 +252,6 @@ var META = {
     desc: 'Read wide thumbnails a second time in two halves, so small faces in group shots are found. Costs a little more per thumbnail.',
     bool: true,
   },
-  LOOKAHEAD: {
-    group: 'advanced', label: 'Check the video ahead',
-    desc: 'Check the video a moment before it plays, so nothing is held back or redrawn. Off uses the delayed picture instead.',
-    bool: true, nextDoc: true,
-  },
   NATIVE_IMAGES: {
     group: 'advanced', label: 'Native engine for thumbnails',
     desc: 'Check thumbnails on the phone’s own engine too. Off sends them back to the web worker.',

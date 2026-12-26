@@ -2429,13 +2429,6 @@ fn no_av1_script() -> &'static str {
 "#
 }
 
-/// The look-ahead's read-only copy of the video bytes YouTube hands its
-/// own SourceBuffers (media-tap.js; app/gaze/src/lookahead.mjs). Its own
-/// file so the gaze tests can run it.
-fn media_tap_script() -> &'static str {
-    include_str!("../media-tap.js")
-}
-
 /// The TsPerf bridge (MainActivity.PerfBridge) can background the
 /// inference thread, cap the display mode and cap the clocks, and it is
 /// a @JavascriptInterface on the WebView that loads YouTube -- reachable
@@ -2475,7 +2468,6 @@ fn perf_token_stash_script() -> &'static str {
 fn android_init_script(mode: &str) -> String {
     worker_prestart_script(mode)
         + no_av1_script()
-        + media_tap_script()
         + perf_token_stash_script()
         + native_port_stash_script()
         + &universal_injection_script()
