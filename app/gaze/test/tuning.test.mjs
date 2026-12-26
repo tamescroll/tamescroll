@@ -20,7 +20,6 @@ import * as personTrack from '../src/person-track.mjs';
 import * as delayCore from '../src/delay-core.mjs';
 import * as playerSwitch from '../src/player-switch.mjs';
 import * as nativeClient from '../src/native-client.mjs';
-import * as faceTiles from '../src/face-tiles.mjs';
 import * as lookahead from '../src/lookahead.mjs';
 import * as perf from '../src/perf.mjs';
 import * as glPresenter from '../src/gl-presenter.mjs';
@@ -56,7 +55,6 @@ const SHIPPED = {
   DELAY_LATE_ATTACH: delayCore.DELAY_LATE_ATTACH,
   PLAYER_BLUR_START_OFF: playerSwitch.PLAYER_BLUR_START_OFF,
   PLAYER_VIDEO_BLUR: playerSwitch.PLAYER_VIDEO_BLUR,
-  IMG_FACE_TILES: faceTiles.IMG_FACE_TILES,
   LOOKAHEAD: lookahead.LOOKAHEAD,
   LOOKAHEAD_CPU: lookahead.LOOKAHEAD_CPU,
   LOOKAHEAD_LEAD_MS: lookahead.LEAD_MS,

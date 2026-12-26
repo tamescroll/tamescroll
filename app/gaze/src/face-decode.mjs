@@ -30,7 +30,7 @@ import { nonMaxSuppression } from './nms.mjs';
 // so obscured real faces keep flagging — fail-safe leans kept.
 export var FACE_MIN_CONFIDENCE = 0.35;
 var FACE_IOU = 0.1;
-export var FACE_MAX = 20;
+var FACE_MAX = 20;
 // MEASURED AND PINNED (gauntlet R26). Do not move this to buy gender
 // certainty on a small face — it is the child gate's operating point.
 // See detector.js's git history / docs/detection-engine.md for the full

@@ -32,7 +32,6 @@ import * as personTrack from './person-track.mjs';
 import * as delayCore from './delay-core.mjs';
 import * as playerSwitch from './player-switch.mjs';
 import * as nativeClient from './native-client.mjs';
-import * as faceTiles from './face-tiles.mjs';
 import * as lookahead from './lookahead.mjs';
 import * as genderInput from './gender-input.mjs';
 import * as videoRegion from './video-region.mjs';
@@ -368,10 +367,6 @@ var SPEC = {
   // all and its switch is not drawn; thumbnails and feed previews are
   // unchanged. 1 brings the switch back (player-switch.mjs).
   PLAYER_VIDEO_BLUR: [0, 1, function (v) { playerSwitch.setPlayerVideoBlur(v); }],
-  // Read a wide thumbnail's two square halves as well as the whole
-  // picture, so small faces are found (face-tiles.mjs). Native engine
-  // only. Decides which faces are judged: his call, like the bars.
-  IMG_FACE_TILES: [0, 1, function (v) { faceTiles.setImgFaceTiles(v); }],
   // Look-ahead (lookahead.mjs, 2026-12-26): in-video blur judges the
   // already-downloaded video ahead of the playhead instead of holding the
   // picture back. Reachable only while PLAYER_VIDEO_BLUR is on; 0 = the
@@ -501,7 +496,6 @@ var GETTERS = {
   GENDER_REFRESH_MS: function () { return personTrack.GENDER_REFRESH_MS; },
   CUT_PERSON_LOOK: function () { return personSkip.CUT_PERSON_LOOK; },
   DELAY_MS: function () { return delayCore.DELAY_MS; },
-  IMG_FACE_TILES: function () { return faceTiles.IMG_FACE_TILES; },
   LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
   LOOKAHEAD_CPU: function () { return lookahead.LOOKAHEAD_CPU; },
   LOOKAHEAD_LEAD_MS: function () { return lookahead.LEAD_MS; },
