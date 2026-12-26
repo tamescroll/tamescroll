@@ -30,6 +30,8 @@ import { createNativeImageEngine } from './native-images.mjs';
 // How long a warm engine may take to answer hello before the worker is
 // started after all.
 export var WARM_GRACE_MS = 1500;
+// The same for an engine still loading from its cached kernels.
+export var SOON_GRACE_MS = 4000;
 // Nothing in flight for this long and the worker is retired.
 export var RETIRE_IDLE_MS = 3000;
 
@@ -39,8 +41,9 @@ export var RETIRE_IDLE_MS = 3000;
  *   allowed()         NATIVE_IMAGES / NATIVE_INFER, read on every call
  *   startWorker(cb)   builds a worker client with that onEvent
  *   onEvent(ev)       worker-client events, plus {type:'native-images'}
- *   warm              true when the engine was already loaded at
- *                     document start, so no worker was prestarted
+ *   warm              1 when the engine was already loaded at document
+ *                     start, 2 when it was loading from cached kernels;
+ *                     either way no worker was prestarted
  */
 export function createImageRouter(opts) {
   var o = opts || {};
@@ -156,7 +159,7 @@ export function createImageRouter(opts) {
     later(function () {
       if (waiting && !native()) ensureWorker();
       waiting = false;
-    }, WARM_GRACE_MS);
+    }, o.warm === 2 ? SOON_GRACE_MS : WARM_GRACE_MS);
   } else {
     ensureWorker();
   }

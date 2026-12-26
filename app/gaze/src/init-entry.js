@@ -6338,7 +6338,7 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
           return createWorkerClient({ onEvent: cb });
         },
         onEvent: onWorkerEvent,
-        warm: window.__TS_NATIVE_WARM === 1 && !window.__TS_GAZE_PREWORKER,
+        warm: window.__TS_GAZE_PREWORKER ? 0 : window.__TS_NATIVE_WARM || 0,
       });
       // A prestarted worker can already be up by now.
       setTimeout(preloadGender, 0);

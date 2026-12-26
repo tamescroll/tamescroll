@@ -136,6 +136,20 @@ class NativeInfer(private val ctx: Context) {
    * document-start script through NativePortBridge, off this thread. */
   @Volatile var imagesReady = false
     private set
+  /** Has the page bound now said anything on its port? A port nobody has
+   * spoken on may never have been delivered (MainActivity.requestPort). */
+  @Volatile var heard = false
+    private set
+  @Volatile private var loadFailed = false
+  private val warmPrefs = ctx.getSharedPreferences("ts-native", Context.MODE_PRIVATE)
+  // Changes with every install or update, which is when the kernel cache
+  // stops being valid.
+  private val installStamp: Long = try {
+    ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
+  } catch (_: Throwable) { 0L }
+  private val loadedBefore = installStamp != 0L && warmPrefs.getLong("imagesLoaded", 0L) == installStamp
+  /** Still loading, and expected to finish in about a second. */
+  val imagesSoon: Boolean get() = loadedBefore && !imagesReady && !loadFailed
   private var loadWhy = ""
   private var initMs = 0
   private var port: WebMessagePortCompat? = null
@@ -188,6 +202,7 @@ class NativeInfer(private val ctx: Context) {
       if (closed) { try { newPort.close() } catch (_: Throwable) {}; return@post }
       try { port?.close() } catch (_: Throwable) {}
       port = newPort
+      heard = false
       deadForThisPage = false
       for (m in models.values) m.consecutiveErrors = 0
       // A message from a port this bind has since replaced must not be
@@ -219,7 +234,9 @@ class NativeInfer(private val ctx: Context) {
       try {
         models[NSFW_ID] = loadModel(NSFW_ID, NSFW_ASSET)
         imagesReady = true
+        if (!loadedBefore) warmPrefs.edit().putLong("imagesLoaded", installStamp).apply()
       } catch (e: Throwable) {
+        loadFailed = true
         Log.w(TAG, "nsfw model unavailable, thumbnails stay on the worker: " + e.message)
       }
       initMs = ((SystemClock.elapsedRealtimeNanos() - t0) / 1e6).toInt()
@@ -229,6 +246,7 @@ class NativeInfer(private val ctx: Context) {
     } catch (e: Throwable) {
       Log.w(TAG, "model load failed: " + e.message)
       loadState = 2
+      loadFailed = true
       loadWhy = e.message ?: e.toString()
       releaseModels()
       if (port != null) postFailed(loadWhy)
@@ -934,6 +952,7 @@ class NativeInfer(private val ctx: Context) {
       return
     }
     val buf = message.arrayBuffer ?: return
+    heard = true
     handleFrame(buf)
   }
 

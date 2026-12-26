@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createImageRouter } from '../src/image-router.mjs';
+import { createImageRouter, SOON_GRACE_MS, WARM_GRACE_MS } from '../src/image-router.mjs';
 import { createNativeImageEngine } from '../src/native-images.mjs';
 import { nsfwFromScores } from '../src/nsfw-rule.mjs';
 
@@ -65,16 +65,17 @@ function rig(o) {
   const workers = [];
   const events = [];
   const timers = [];
+  const waits = [];
   const s = { client: null, allowed: true, ...o };
   const r = createImageRouter({
     client: () => s.client,
     allowed: () => s.allowed,
     startWorker: (cb) => { const w = fakeWorker(cb); workers.push(w); return w; },
     onEvent: (e) => events.push(e),
-    warm: !!s.warm,
-    setTimeout: (f) => { timers.push(f); },
+    warm: s.warm,
+    setTimeout: (f, ms) => { timers.push(f); waits.push(ms); },
   });
-  return { r, s, workers, events, fire: () => { const t = timers.splice(0); t.forEach((f) => f()); } };
+  return { r, s, workers, events, waits, fire: () => { const t = timers.splice(0); t.forEach((f) => f()); } };
 }
 
 test('without a native engine the router is the worker, one worker, from the start', async () => {
@@ -143,6 +144,16 @@ test('a warm engine starts no worker at all; one that never answers gets a worke
   assert.equal(h.workers.length, 0);
   h.fire();
   assert.equal(h.workers.length, 1);
+});
+
+test('an engine loading from cached kernels is given longer than a loaded one', () => {
+  const soon = rig({ warm: 2 });
+  assert.equal(soon.workers.length, 0);
+  assert.deepEqual(soon.waits, [SOON_GRACE_MS]);
+  assert.deepEqual(rig({ warm: 1 }).waits, [WARM_GRACE_MS]);
+  soon.fire();
+  assert.equal(soon.workers.length, 1, 'and still replaced if it never answers');
+  assert.equal(rig({ warm: 0 }).workers.length, 1);
 });
 
 test('an engine that dies brings a fresh worker up, and is not ready in between', async () => {
