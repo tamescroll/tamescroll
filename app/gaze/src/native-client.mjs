@@ -19,10 +19,8 @@
 // worst case is exactly today's behaviour, never a wrong answer taken
 // as a right one.
 import { encodeRequest, decodeReply, parseReady } from './native-frame.mjs';
-import { FACE_MAX, faceRowsFromOutputs, facesFromRows, genderReadsFromOutputs, squareBox } from './face-decode.mjs';
+import { faceRowsFromOutputs, facesFromRows, genderReadsFromOutputs, squareBox } from './face-decode.mjs';
 import { nsfwFromScores } from './nsfw-rule.mjs';
-import { IMG_FACE_TILES, tilesFor, mergeTileFaces } from './face-tiles.mjs';
-import { IMG_PERSON_LOOK, looksFor } from './person-look.mjs';
 import { parsePersons, frameHasNoHumanShape, frameMaxKp, rejectedSlotBoxes, lastSlotDiag } from './person-gate.mjs';
 
 var MODEL_BLAZEFACE = 1;
@@ -433,22 +431,18 @@ export function createNativeClient(port, opts) {
     );
   }
 
-  // `part` (normalised, face-tiles.mjs) reads one piece of the bitmap
-  // instead of all of it, at the same samples.
-  function drawTo(size, bitmap, soft, part) {
+  function drawTo(size, bitmap, soft) {
     var t0 = nowMs();
     var canvas = soft ? softCanvasFor(size) : canvasFor(size);
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, size, size);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'low';
-    var ox = part ? part.x1 * bitmap.width : 0;
-    var oy = part ? part.y1 * bitmap.height : 0;
-    var sw = part ? (part.x2 - part.x1) * bitmap.width : bitmap.width;
-    var sh = part ? (part.y2 - part.y1) * bitmap.height : bitmap.height;
+    var sw = bitmap.width;
+    var sh = bitmap.height;
     var kx = sw / size;
     var ky = sh / size;
-    drawClipped(ctx, bitmap, ox - (kx - 1) / 2, oy - (ky - 1) / 2, sw, sh, 0, 0, size, size);
+    drawClipped(ctx, bitmap, -(kx - 1) / 2, -(ky - 1) / 2, sw, sh, 0, 0, size, size);
     var px = ctx.getImageData(0, 0, size, size).data;
     drawTotal += nowMs() - t0;
     return px;
@@ -580,11 +574,8 @@ export function createNativeClient(port, opts) {
     sweepCrops();
     var t0 = nowMs();
     var rgba;
-    var tiles = soft && IMG_FACE_TILES === 1 ? tilesFor(pix.width, pix.height) : [];
-    var parts = [];
     try {
       rgba = drawTo(FACE_SIZE, pix, soft);
-      for (var ti = 0; ti < tiles.length; ti++) parts.push(drawTo(FACE_SIZE, pix, soft, tiles[ti]));
     } catch (e) {
       try {
         pix.close();
@@ -593,34 +584,9 @@ export function createNativeClient(port, opts) {
       }
       return Promise.reject(e);
     }
-    function readFaces(px) {
-      return send(MODEL_BLAZEFACE, FACE_SIZE, FACE_SIZE, px).then(function (reply) {
-        return facesFromRows(faceRowsFromOutputs(reply.outputs));
-      });
-    }
-    // Who is there at all? Same 256 pixels, so no second draw.
-    var people =
-      soft && IMG_PERSON_LOOK === 1
-        ? send(MODEL_MOVENET, PERSON_SIZE, PERSON_SIZE, rgba).then(function (reply) {
-            return parsePersons(reply.outputs[0], undefined, pix.width / pix.height, null);
-          })
-        : Promise.resolve([]);
-    return Promise.all([people].concat([rgba].concat(parts).map(readFaces))).then(function (r) {
-      var persons = r[0];
-      var found = r.slice(1);
-      var faces = tiles.length ? mergeTileFaces(found[0], tiles, found.slice(1), FACE_MAX) : found[0];
-      // Only the people nobody found a face on are looked at again.
-      var looks = looksFor(persons, faces);
-      if (!looks.length) return faces;
-      return Promise.all(
-        looks.map(function (part) {
-          return readFaces(drawTo(FACE_SIZE, pix, soft, part));
-        })
-      ).then(function (more) {
-        return mergeTileFaces(faces, looks, more, FACE_MAX);
-      });
-    }).then(
-      function (faces) {
+    return send(MODEL_BLAZEFACE, FACE_SIZE, FACE_SIZE, rgba).then(
+      function (reply) {
+        var faces = facesFromRows(faceRowsFromOutputs(reply.outputs));
         var cid = nextCrop++;
         crops.set(cid, { bitmap: pix, at: nowMs(), soft: !!soft });
         return { cid: cid, faces: faces, ms: Math.round(nowMs() - t0) };

@@ -10,7 +10,6 @@
 // test drives the DECODED reply, never the pixels.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setImgPersonLook } from '../src/person-look.mjs';
 
 class FakeCtx {
   constructor(w, h) {
@@ -381,46 +380,4 @@ test('a native-backends update rewrites the snapshot fields only', async () => {
   const client2 = createNativeClient(port2, { readyTimeoutMs: 50 });
   port2.emit(JSON.stringify({ type: 'native-backends', backend: 'gpu', backends: {}, npu: 'failed' }));
   await assert.rejects(client2.ready, /no native-ready/);
-});
-
-test('IMG_PERSON_LOOK: a person nobody found a face on is read again, up close, and only then', async () => {
-  const zeros = () => [new Float32Array(512).fill(-10), new Float32Array(384).fill(-10), new Float32Array(512 * 16), new Float32Array(384 * 16)];
-  const hit = () => { const o = zeros(); o[0][0] = 10; return o; };
-  // One standing person, every keypoint sure, on the right of the frame.
-  const someone = () => {
-    const d = new Float32Array(6 * 56);
-    for (let k = 0; k < 17; k++) {
-      d[k * 3] = 0.2 + 0.7 * (k < 5 ? 0 : (k - 4) / 12);
-      d[k * 3 + 1] = 0.7 + (k % 2 ? 0.02 : -0.02) * (k < 5 ? 1 : 3);
-      d[k * 3 + 2] = 0.9;
-    }
-    d.set([0.15, 0.6, 0.95, 0.8, 0.9], 51);
-    return [d];
-  };
-  const run = async (on) => {
-    setImgPersonLook(on);
-    const port = makeFakePort();
-    const client = createNativeClient(port);
-    port.emit(JSON.stringify({ type: 'native-ready', backend: 'gpu', models: [] }));
-    await client.ready;
-    const p = client.cropFaces(makeFakeBitmap(1280, 720), true);
-    const asked = [];
-    for (let i = 0; i < port.sent.length; i++) {
-      const h = readRequestHeader(port.sent[i].buf || port.sent[i]);
-      asked.push(h.modelId);
-      port.emit(buildReply(h.reqId, 0, 1, h.modelId === 3 ? someone() : i < 2 ? zeros() : hit()));
-      await new Promise((r) => setTimeout(r, 1));
-    }
-    return { asked, faces: (await p).faces };
-  };
-  try {
-    const off = await run(0);
-    assert.deepEqual(off.asked, [1], 'off costs nothing');
-    const on = await run(1);
-    assert.deepEqual(on.asked.slice().sort(), [1, 1, 3], 'body, whole picture, one look');
-    assert.equal(on.faces.length, 1);
-    assert.ok(on.faces[0].x1 > 0.4, 'placed where the person stands: ' + on.faces[0].x1);
-  } finally {
-    setImgPersonLook(0);
-  }
 });

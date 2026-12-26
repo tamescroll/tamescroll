@@ -247,16 +247,6 @@ var META = {
     desc: 'Run the models through the phone’s own engine instead of the browser. Off falls back to the web worker.',
     bool: true,
   },
-  IMG_FACE_TILES: {
-    group: 'advanced', label: 'Closer look at small faces',
-    desc: 'Read wide thumbnails a second time in two halves, so small faces in group shots are found. Costs a little more per thumbnail.',
-    bool: true,
-  },
-  IMG_PERSON_LOOK: {
-    group: 'advanced', label: 'Look for people in thumbnails',
-    desc: 'Find the people in a thumbnail first, then look closer at anyone whose face was missed. Costs a little more per thumbnail.',
-    bool: true,
-  },
   NATIVE_IMAGES: {
     group: 'advanced', label: 'Native engine for thumbnails',
     desc: 'Check thumbnails on the phone’s own engine too. Off sends them back to the web worker.',

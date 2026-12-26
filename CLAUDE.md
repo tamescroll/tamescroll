@@ -1,6 +1,7 @@
 ## Session state (update every session)
 
-**Last updated:** 2026-09-26 (handoff; no work since 2026-09-10).
+**Last updated:** 2026-12-26 (issue #121, PR 122: thumbnails on
+Android's native engine; not in a release yet).
 **1120 IS THE RELEASE**, served hash verified, HEAD pushed, tree clean
 apart from scratch frames under `.overnight/`. Every session-state block
 before this one moved to `docs/handoffs-archive.md` (bottom section).
@@ -19,6 +20,14 @@ mini player no longer leaves the title under the top bar or the chips
 bar mid-screen (1120). OTA rules: the watch-next related-items SECTION
 is hidden (per-item hiding kept fetching 600+ videos into a hidden
 column).
+
+**THUMBNAILS RUN ON THE NATIVE ENGINE (PR 122, dial `NATIVE_IMAGES` 1):**
+`image-router.mjs` picks native or the WebGL worker per picture and starts
+the worker only when the engine is not loaded or nearly loaded. Old Redmi:
+first screen 2.8-3.2s -> 1.1-1.5s. The first launch after an install still
+uses the worker for ~10s while the GPU kernels compile. Pictures miss about
+4 women in 10, nearly all because no face is visible (finding 55); the
+in-video look-ahead is separate work, at 1d95f07.
 
 **HIS RULINGS, standing:** mobile first; browser extension REVIVED
 2026-11-21 on his word (phase 1 YouTube + Reddit, `extension/README.md`);
@@ -204,7 +213,9 @@ cutting a window in the blur.
 The manifest URL is hardcoded in `appupdate.rs` AND `MainActivity.kt` --
 keep them in lockstep.
 
-**`assets/models/*.tflite` are GITIGNORED** (33MB). Regenerate with
+**`assets/models/*.tflite` are GITIGNORED** (42MB). `nsfw.tflite` is one
+of them since PR 122: an APK without it still works, but every thumbnail
+silently stays on the slow worker. Regenerate with
 `spikes/native/convert.py` before an Android build on a fresh clone, or
 the engine reports `native-failed` and everything silently runs on the
 worker.

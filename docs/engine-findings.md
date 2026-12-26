@@ -6036,3 +6036,46 @@ it is his -- but it should be offered as what it is, not as the 3.2%
 finding 48 advertised.
 
 Bench `bench/sub40-floor-cost.mjs`, bank `gpu-frames-detect.json`.
+
+
+## 55. ON THUMBNAILS THE GENDER READ IS NOT THE PROBLEM: MOST MISSED PEOPLE SHOW NO FACE A FACE MODEL COULD USE
+
+First count of the picture path against labels, 2026-12-26, on finding
+52's 370 thumbnails. Every earlier image number was conditional on a face
+having been found.
+
+**The labeller.** RT-DETR r50vd finds people; SigLIP so400m, CLIP ViT-H-14
+and dima806/fairface judge the crop. A label needs two judges at 0.80 on
+one side and none on the other. On the hand-labelled corpus crops it was
+wrong on 0 of 268. On FairFace, SigLIP and CLIP agreeing were wrong on
+0.84%, worst for Black women (3.6%) and White women (3.3%), so read group
+splits with care. Measuring tools only; nothing of them ships.
+
+646 people: 262 women, 251 men, 133 unsure and left out.
+
+    today's path      missed   no face / own gender / null guard   false cover   junk
+    user man          101      88 / 11 / 2                         25            14
+    user woman         87      75 / 4 / 8                          74            14
+
+**Of the 88, about 65 are seen from behind, in profile, or only partly in
+frame** (SigLIP zero-shot on the crop, not checked by eye). 58 have no raw
+face score above 0.10 anywhere near the head, and neither NMS nor FACE_MAX
+ever removed one. So no floor, tile or letterbox reaches them:
+
+    user man, against today                  caught   false cover   junk
+    two square halves read as well           +11      +6            14 -> 28
+    face floor 0.35 -> 0.20                  +6       +4            14 -> 36
+    letterbox joined with the squash         +10      +6            14 -> 31
+    body model, then a closer look           +2       +2            14 -> 16
+    same, only where nothing was covered,
+      plus a mirror read when unsure         +4       0             14 -> 12
+    cover every person without a face        +15      +29           14 -> 31
+    PERFECT person finder, same reads        +9       +3            14
+    perfect finder AND gender from the body  +68      +3
+
+The tile and body-look code was built, measured and taken out again; it is
+at f9980f6. Lowering `PERSON_MIN_SCORE` for pictures does nothing: the
+refused slots score under 0.12.
+
+**What is left is a model that reads the whole person.** The last line is
+its ceiling, not a promise.
