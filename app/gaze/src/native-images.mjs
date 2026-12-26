@@ -79,6 +79,12 @@ export function createNativeImageEngine(client, opts) {
       return Promise.reject(new Error('native not ready'));
     }
     var wantNsfw = !r.noNsfw;
+    // THREE MODELS, ONE BITMAP. When the engine carries the classifier
+    // too (Android, 2026-12-26) it reads the picture cropFaces is already
+    // holding, after the faces: one engine thread runs one model at a
+    // time, so starting it earlier would only delay the faces. An error
+    // there rejects the whole image -- it stays covered and is retried.
+    if (client.hasNsfw && client.hasNsfw()) return classifyAllNative(bmp, r, wantNsfw, started);
     var skipFor = typeof r.skipNsfwFor === 'string' ? r.skipNsfwFor : null;
     var nsfwSrc = wantNsfw ? bitmapCopy(bmp) : Promise.resolve(null);
     var nsfwP = null;
@@ -142,6 +148,50 @@ export function createNativeImageEngine(client, opts) {
       })
       .catch(function (e) {
         if (cid !== null) client.releaseCrop(cid);
+        if (client.dead()) die('native dead');
+        throw e;
+      });
+  }
+
+  function classifyAllNative(bmp, r, wantNsfw, started) {
+    var skipFor = typeof r.skipNsfwFor === 'string' ? r.skipNsfwFor : null;
+    var cid = null;
+    function release() {
+      if (cid !== null) client.releaseCrop(cid);
+      cid = null;
+    }
+    return client
+      .cropFaces(bmp, true)
+      .then(function (res) {
+        cid = res.cid;
+        var boxes = res.faces || [];
+        if (!boxes.length) return { boxes: boxes, reads: [] };
+        return client.cropGender(cid, boxes).then(function (g) {
+          return { boxes: boxes, reads: (g && g.reads) || [] };
+        });
+      })
+      .then(function (fr) {
+        var posted = fr.reads.map(imageRead);
+        var skipped =
+          wantNsfw &&
+          skipFor !== null &&
+          workerMaySkipNsfw(skipFor, fr.boxes, posted, false, flaggedFaceIndices);
+        var nsfwP = wantNsfw && !skipped ? client.cropNsfw(cid) : Promise.resolve(false);
+        return nsfwP.then(function (isNsfw) {
+          release();
+          return {
+            boxes: fr.boxes,
+            reads: posted,
+            nsfw: !!isNsfw,
+            nsfwSkipped: skipped,
+            engine: 'native',
+            genderPending: false,
+            ms: Math.round(performance.now() - started),
+          };
+        });
+      })
+      .catch(function (e) {
+        release();
         if (client.dead()) die('native dead');
         throw e;
       });

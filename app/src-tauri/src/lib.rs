@@ -1959,6 +1959,18 @@ fn worker_prestart_script(mode: &str) -> String {
     if (m === null) m = "__TS_PRESTART_STAMP__";
     window.__TS_PRESTART_HINT = m;
     if (m !== "smart") return;
+    // Android: a native engine that is loaded, or nearly, judges the
+    // thumbnails, so four more models on the GPU buy nothing.
+    // The bundle starts a worker itself if the engine does not answer.
+    try {
+      if (/(^|\.)youtube\.com$/.test(location.hostname) && window.TsNativePort &&
+          TsNativePort.imagesReady) {
+        // 1: loaded. 2: loading from cached kernels, about a second away.
+        var warm = TsNativePort.imagesReady() ? 1 :
+          TsNativePort.imagesSoon && TsNativePort.imagesSoon() ? 2 : 0;
+        if (warm) { window.__TS_NATIVE_WARM = warm; return; }
+      }
+    } catch (e) {}
     // The query is what gets past www.youtube's service worker, which
     // answers our bare path with its own 404 (see synthetic-url.mjs).
     var u = location.origin + "/__tamescroll/gaze-page.js?v=1";
@@ -2341,6 +2353,15 @@ fn native_port_stash_script() -> &'static str {
       if (window.TsNativePort && typeof window.TsNativePort.requestPort === "function") {
         window.__TS_NATIVE_PORT_ASKED = true;
         window.TsNativePort.requestPort();
+        // The answer can be posted to the page being left. Ask again
+        // until a port is held; Kotlin refuses once the page has used one.
+        [500, 1500, 4000].forEach(function (ms) {
+          setTimeout(function () {
+            if (window.__TS_NATIVE_PORT_HELD) return;
+            window.__TS_NATIVE_PORT_RETRY = (window.__TS_NATIVE_PORT_RETRY || 0) + 1;
+            try { window.TsNativePort.requestPort(); } catch (e) {}
+          }, ms);
+        });
       }
     } catch (e) {}
   } catch (e) {}
@@ -3253,6 +3274,11 @@ mod tests {
         let listen = stash.find("addEventListener(\"message\"").expect("listener");
         let ask = stash.find("window.TsNativePort.requestPort()").expect("request");
         assert!(listen < ask, "the stash must listen before it asks");
+        // A port posted to the page being left is asked for again, and
+        // never while one is held.
+        let retry = stash.find("if (window.__TS_NATIVE_PORT_HELD) return;").expect("retry guard");
+        assert!(ask < retry);
+        assert_eq!(stash.matches("TsNativePort.requestPort();").count(), 2);
         assert!(stash.contains("new CustomEvent(\"ts-native-port\")"));
         // The forgery check: a page script's postMessage always carries a
         // source window; Kotlin's WebMessage never does.
@@ -4569,6 +4595,14 @@ mod tests {
         // Same url the client adopts from, and the model-free artifact.
         assert!(js.contains("/__tamescroll/gaze-page.js"));
         assert!(js.contains("__TS_GAZE_PREWORKER"));
+        // A warm native engine is asked for on YouTube only (it is bound
+        // nowhere else), after the mode note and before the worker.
+        let warm = js.find("TsNativePort.imagesReady()").expect("warm check");
+        assert!(js.contains("youtube\\.com$/.test(location.hostname)"));
+        assert!(js.find("!== \"smart\"").unwrap() < warm);
+        assert!(warm < js.find("new Worker(u)").unwrap());
+        // Still loading counts only when it is known to be quick.
+        assert!(js.contains("TsNativePort.imagesSoon()"));
     }
 
     /// INLINE MODELS FOLLOW THE MODE: only women/men run a model, so off

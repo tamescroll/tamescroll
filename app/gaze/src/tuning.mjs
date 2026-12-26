@@ -374,6 +374,10 @@ var SPEC = {
   // as > 0 at the accessor. Pushing 0 is the way a bad native build is
   // switched off on every phone without an install.
   NATIVE_INFER: [0, 1, function (v) { nativeClient.setNativeInfer(v); }],
+  // Thumbnails on the same engine (native-client.mjs NATIVE_IMAGES,
+  // image-router.mjs). 1 = yes, on a build whose engine carries the
+  // image models; 0 = the WebGL worker judges them, as before.
+  NATIVE_IMAGES: [0, 1, function (v) { nativeClient.setNativeImages(v); }],
   // PERFORMANCE BATCH (2026-09-03), all shipped inert -- NATIVE_NPU
   // included since phase-n N1. Each is a switch he can flip over the
   // air and back; none moves a verdict, a bar or a coast. Reasons and
@@ -482,6 +486,7 @@ var GETTERS = {
   CUT_PERSON_LOOK: function () { return personSkip.CUT_PERSON_LOOK; },
   DELAY_MS: function () { return delayCore.DELAY_MS; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
+  NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },
   RENDER_EVERY: function () { return videoRegion.RENDER_EVERY; },
   SUSTAINED_PERF: function () { return perf.SUSTAINED_PERF; },
   REFRESH_CAP_HZ: function () { return perf.REFRESH_CAP_HZ; },

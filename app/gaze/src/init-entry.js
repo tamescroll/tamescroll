@@ -13,10 +13,11 @@
 // Architecture: docs/gaze-research.md §5/§6 (clean-room reproduction of
 // HaramBlur's *behaviour* — MutationObserver dispatch, frame-skip video
 // sampling — never its AGPL-3.0 source; see NOTICE / VISION.md).
+import { createSrcRewrite } from './src-rewrite.mjs';
 import * as dom from './dom.js';
 import { shouldRetry } from './image-retry.mjs';
 import { wantPersons, notePersons, resetPersonSkip, forcePersonLook, personsLive } from './person-skip.mjs';
-import { createNativeClient, NATIVE_INFER } from './native-client.mjs';
+import { createNativeClient, NATIVE_INFER, NATIVE_IMAGES } from './native-client.mjs';
 import * as cadence from './cadence.mjs';
 import * as detector from './detector.js';
 import {
@@ -112,6 +113,7 @@ import { shortIdOf, shortsSoloExitFor, REEL_PLAYER_SELECTOR } from './shorts-red
 import { planForMode, rotateBudget } from './pipeline-plan.mjs';
 import { createWorkerClient } from './worker-client.mjs';
 import { createNativeImageEngine } from './native-images.mjs';
+import { createImageRouter, warmth } from './image-router.mjs';
 import { startWorker } from './worker-entry.js';
 import { installMiniplayer } from './miniplayer.mjs';
 import { makeVerdictCache, verdictKey } from './verdict-cache.mjs';
@@ -767,6 +769,9 @@ if (
   // worker-client.mjs and synthetic_resource in lib.rs. `null` means we
   // never got one and everything below runs exactly as it did before.
   var gazeWorker = null;
+  // Of the native client's drawing time, how much the scroll budget has
+  // already been charged for (drainImages / noteSpend).
+  var pageMsCharged = 0;
   // Images whose faces are waiting for the worker's gender model.
   var genderHeld = [];
   // Images whose last answer skipped NSFW where the page's own bars clear
@@ -914,6 +919,13 @@ if (
         onReply: function (ok) {
           nativeLife(ok ? 'nativeReplies' : 'nativeErrors');
         },
+        onDead: function () {
+          // The thumbnails were on this engine too: get a worker now,
+          // not when the next image finds out (image-router.mjs).
+          setTimeout(function () {
+            if (gazeWorker && gazeWorker.nativeDead) gazeWorker.nativeDead();
+          }, 0);
+        },
       });
       nativeClient.port = port;
     } catch (e) {
@@ -929,6 +941,7 @@ if (
         nativeMark('ready', Math.round(performance.now()));
         nativeMark('backend', (r && r.backend) || '?');
         if (r && typeof r.initMs === 'number') nativeMark('initMs', r.initMs);
+        if (gazeWorker && gazeWorker.nativeReady) gazeWorker.nativeReady();
       },
       function (e) {
         nativeLife('nativeFailed');
@@ -1445,6 +1458,11 @@ if (
             noteImgDiag({ t: Math.round(performance.now()), where: 'worker', why: 'gender-wait' });
             return { mainMs: mainMs };
           }
+          // The native engine's pixels are drawn on THIS thread, so that
+          // time is charged like the bitmap and the verdict are.
+          var drawn = gazeWorker && gazeWorker.pageMs ? gazeWorker.pageMs() : 0;
+          if (drawn > pageMsCharged) mainMs += drawn - pageMsCharged;
+          pageMsCharged = drawn;
           var faces = res.boxes || [];
           var reads = res.reads || [];
           var flagBoxes = [];
@@ -1484,7 +1502,7 @@ if (
             // worker is deliberately NOT in here.
             main: Math.round(mainMs),
             w: img.naturalWidth,
-            where: 'worker',
+            where: res.engine === 'native' ? 'native' : 'worker',
             src: (img.currentSrc || img.src || '').slice(0, 90),
             why: result.nsfw ? 'nsfw' : result.face ? 'face' : 'clear',
             faces: reads.length,
@@ -1917,6 +1935,7 @@ if (
   // handle it. An already-loaded image is left alone -- changing the
   // attribute there would restart a load that has already finished.
   var CORS_SAFE_HOST = /(^|\.)(ytimg\.com|ggpht\.com|redd\.it|redditmedia\.com|twimg\.com|cdninstagram\.com)$/;
+  var srcRewrite = createSrcRewrite();
   function preflightCors(img) {
     try {
       if (img.crossOrigin || img.complete) return;
@@ -1924,12 +1943,15 @@ if (
       if (!src) return;
       var host = new URL(src, location.href).hostname;
       if (!CORS_SAFE_HOST.test(host)) return;
+      if (!srcRewrite.mayPreflight(img, src)) return;
       img.addEventListener(
         'error',
         function () {
           // CORS refused (or anything else): restore the plain load so
           // the user still sees his thumbnail.
           if (img.crossOrigin) {
+            // Before the src write: that write re-tags this image.
+            srcRewrite.noteRefused(img, src);
             img.removeAttribute('crossorigin');
             img.src = src;
           }
@@ -1986,6 +2008,7 @@ if (
       var side = Math.min(img.naturalWidth, img.naturalHeight);
       if (side >= IMAGE_MIN_FACE_SIZE) {
         if (imageSeen) imageSeen.add(img);
+        srcRewrite.noteQueued(img);
         if (side < IMAGE_MIN_SIZE && faceOnlyImgs) faceOnlyImgs.add(img);
         // blur-all: the Stage A sheet already blankets the image — no
         // pending class, the queue exists only for NSFW removal.
@@ -2032,6 +2055,16 @@ if (
     // every time YouTube rotates its promo mark.
     if (isIgnoredChrome(img)) {
       clearEl(img);
+      return;
+    }
+    // The page wrote the same url back over a picture already judged.
+    if (
+      srcRewrite.isNoop(
+        img,
+        imageSeen && imageSeen.has(img),
+        img.classList.contains(dom.PENDING_CLASS)
+      )
+    ) {
       return;
     }
     if (imageSeen) imageSeen.delete(img);
@@ -6182,6 +6215,13 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
           } catch (e) {
             /* a probe marker must never break the boot */
           }
+          if (ev.type === 'native-images') {
+            // The engine took over: anything held for the worker's gender
+            // model can be judged now.
+            releaseGenderHeld();
+            if (imageQueue.length) drainImages();
+            return;
+          }
           if (ev.type === 'loaded' && ev.model === 'gender') releaseGenderHeld();
           if (ev.type === 'up') setTimeout(preloadGender, 0);
           if (ev.type === 'dead') {
@@ -6221,7 +6261,21 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
         });
         return;
       }
-      gazeWorker = createWorkerClient({ onEvent: onWorkerEvent });
+      // Everywhere else: the native engine when it carries the image
+      // models (Android on YouTube), the WebGL worker when it does not.
+      gazeWorker = createImageRouter({
+        client: function () {
+          return nativeClient;
+        },
+        allowed: function () {
+          return NATIVE_IMAGES > 0 && NATIVE_INFER > 0;
+        },
+        startWorker: function (cb) {
+          return createWorkerClient({ onEvent: cb });
+        },
+        onEvent: onWorkerEvent,
+        warm: warmth(window),
+      });
       // A prestarted worker can already be up by now.
       setTimeout(preloadGender, 0);
     } catch (e) {

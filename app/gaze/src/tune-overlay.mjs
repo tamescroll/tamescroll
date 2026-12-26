@@ -247,6 +247,11 @@ var META = {
     desc: 'Run the models through the phone’s own engine instead of the browser. Off falls back to the web worker.',
     bool: true,
   },
+  NATIVE_IMAGES: {
+    group: 'advanced', label: 'Native engine for thumbnails',
+    desc: 'Check thumbnails on the phone’s own engine too. Off sends them back to the web worker.',
+    bool: true,
+  },
   NATIVE_NPU: {
     group: 'advanced', label: 'Try the NPU',
     desc: 'Trial the phone’s neural chip at load and keep it only if it is faster and agrees with the GPU.',
