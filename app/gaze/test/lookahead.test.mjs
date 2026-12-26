@@ -1,0 +1,187 @@
+// LOOK-AHEAD (lookahead.mjs + ../src-tauri/media-tap.js, 2026-12-26):
+// decode the bytes the page already has, a little ahead of the playhead.
+// Real decoding was checked in Chromium (frame number painted into the
+// picture against the media time the scan reported); this pins the parts
+// with branches: the store, the tap's read-only contract, and the exits.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS } from '../src/lookahead.mjs';
+
+const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
+const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
+const cfg = (id) => ({ id, codec: 'vp09.00.10.08', description: null, width: 96, height: 54 });
+const sample = (pts, key, config, tag) => ({ pts, key, config, data: new Uint8Array(10), tag });
+
+test('store: a newer quality replaces the time it covers and nothing else', () => {
+  const s = createStore();
+  const a = cfg(1);
+  const b = cfg(2);
+  for (let t = 0; t < 12; t++) s.add(sample(t, t % 4 === 0, a));
+  assert.deepEqual(s.groups.map((g) => g.start), [0, 4, 8]);
+  s.breakRun();
+  for (let t = 4; t < 8; t++) s.add(sample(t + 0.1, t === 4, b));
+  assert.deepEqual(s.groups.map((g) => [g.start, g.config.id]), [[0, 1], [4, 1], [4.1, 2], [8, 1]]);
+  s.breakRun();
+  for (let t = 4; t < 8; t++) s.add(sample(t, t === 4, b));
+  assert.deepEqual(s.groups.map((g) => [g.start, g.config.id]), [[0, 1], [4, 2], [8, 1]]);
+  assert.equal(s.bytes(), 120);
+  assert.equal(s.find(5.5), 1);
+  assert.equal(s.find(-3), -1);
+});
+
+test('store: samples before the first key frame are not decodable and are dropped', () => {
+  const s = createStore();
+  s.add(sample(1, false, cfg(1)));
+  assert.equal(s.groups.length, 0);
+  s.add(sample(2, true, cfg(1)));
+  s.breakRun();
+  s.add(sample(3, false, cfg(1)));
+  assert.equal(s.groups[0].samples.length, 1, 'a run that was broken does not continue the last group');
+});
+
+function page(tuning, note) {
+  const appended = [];
+  class SourceBuffer {
+    constructor() { this.timestampOffset = 0; }
+    appendBuffer(d) { if (d === 'boom') throw new Error('quota'); appended.push(d); return 'page result'; }
+    abort() {}
+    changeType() {}
+  }
+  class MediaSource { addSourceBuffer() { return new SourceBuffer(); } }
+  const store = note === undefined ? {} : { tsLookahead: note };
+  const w = {
+    MediaSource, SourceBuffer, location: { hostname: 'm.youtube.com' },
+    VideoDecoder: function () {}, ArrayBuffer, Uint8Array,
+    sessionStorage: { getItem: (k) => (k in store ? store[k] : null) },
+    URL: { createObjectURL: () => 'blob:1' },
+    __TS_GAZE_TUNING__: tuning,
+  };
+  w.window = w;
+  w.top = w;
+  vm.runInNewContext(TAP, w);
+  return { w, appended };
+}
+const ON = '{"PLAYER_VIDEO_BLUR":1,"LOOKAHEAD":1}';
+
+test('tap: the page gets its own bytes, results and errors; we get a copy', () => {
+  const { w, appended } = page(ON);
+  const ms = new w.MediaSource();
+  const url = w.URL.createObjectURL(ms);
+  const sb = ms.addSourceBuffer('video/webm; codecs="vp9"');
+  const bytes = new Uint8Array([1, 2, 3, 4]).subarray(1, 3);
+  assert.equal(sb.appendBuffer(bytes), 'page result');
+  assert.equal(appended[0], bytes, 'the same object goes through, untouched');
+  const seen = [];
+  const door = w.__TS_TAKE_MEDIA_TAP();
+  door.listen((rec, ev) => seen.push(ev));
+  bytes[0] = 99;
+  sb.timestampOffset = 5;
+  sb.appendBuffer(new Uint8Array([7]).buffer);
+  assert.deepEqual(seen.map((e) => e.kind), ['open', 'append', 'append']);
+  assert.deepEqual(Array.from(seen[1].data), [2, 3], 'a copy: the page may reuse its buffer');
+  assert.equal(seen[2].offset, 5);
+  assert.throws(() => sb.appendBuffer('boom'), /quota/);
+  assert.equal(seen.length, 3, 'an append the buffer refused is not ours either');
+  assert.equal(door.sourceOf({ currentSrc: url }), ms);
+  assert.equal(w.__TS_TAKE_MEDIA_TAP(), null, 'one door, once');
+});
+
+test('tap: copies nothing while in-video blur is off, and never audio', () => {
+  for (const [tuning, note] of [
+    ['{"PLAYER_VIDEO_BLUR":0,"LOOKAHEAD":1}', undefined],
+    ['{"PLAYER_VIDEO_BLUR":1,"LOOKAHEAD":0}', undefined],
+    [undefined, undefined],
+    [ON, '0'],
+  ]) {
+    const { w } = page(tuning, note);
+    const sb = new w.MediaSource().addSourceBuffer('video/webm; codecs="vp9"');
+    sb.appendBuffer(new Uint8Array(4));
+    const seen = [];
+    w.__TS_TAKE_MEDIA_TAP().listen((r, e) => seen.push(e));
+    assert.equal(seen.length, 0, JSON.stringify([tuning, note]));
+  }
+  const { w } = page(ON);
+  new w.MediaSource().addSourceBuffer('audio/webm; codecs="opus"').appendBuffer(new Uint8Array(4));
+  const seen = [];
+  w.__TS_TAKE_MEDIA_TAP().listen((r, e) => seen.push(e));
+  assert.equal(seen.length, 0);
+});
+
+function rig(opts) {
+  const src = {};
+  let send;
+  const feed = createFeed({ listen: (f) => { send = f; }, sourceOf: () => src, stop() {} });
+  const rec = { source: src };
+  send(rec, { kind: 'open', type: 'video/webm; codecs="vp9"' });
+  send(rec, { kind: 'append', data: WEBM, offset: 0 });
+  const heard = {};
+  const video = {
+    currentTime: 0, playbackRate: 1, paused: false, seeking: false,
+    addEventListener: (t, f) => { heard[t] = f; }, removeEventListener: (t) => { delete heard[t]; },
+  };
+  const fed = [];
+  let clock = 0;
+  const lost = [];
+  class Decoder {
+    constructor(cb) { this.cb = cb; this.decodeQueueSize = 0; }
+    static isConfigSupported(c) { Decoder.asked = c; return Promise.resolve({ supported: opts?.supported !== false }); }
+    configure() {}
+    decode(c) { fed.push(c.timestamp / 1e6); this.cb.output({ timestamp: c.timestamp, close() {} }); }
+    close() {}
+  }
+  const la = attachLookahead(video, {
+    feed, leadMs: 1000, Decoder, Chunk: function (i) { Object.assign(this, i); },
+    now: () => clock, onLost: (w) => lost.push(w),
+  });
+  return { la, video, heard, fed, lost, send, rec, Decoder, step: (ms) => { clock += ms; } };
+}
+const settle = () => new Promise((r) => setTimeout(r, 70));
+
+test('scan: hardware only, starts at the playhead, never past the lead', async () => {
+  const g = rig();
+  await settle();
+  assert.equal(g.Decoder.asked.hardwareAcceleration, 'prefer-hardware');
+  assert.ok(Math.max(...g.fed) <= 0.1001, 'nothing is skipped ahead of the first passes');
+  for (let i = 0; i < 12; i++) { g.step(200); await settle(); }
+  assert.ok(Math.abs(Math.max(...g.fed) - 1) < 0.11, 'the lead settles at leadMs: ' + Math.max(...g.fed));
+  assert.equal(g.la.newestMediaTime(), Math.max(...g.fed));
+  g.la.detach();
+  assert.deepEqual(Object.keys(g.heard), []);
+});
+
+test('scan: no hardware decoder means no scan, said once', async () => {
+  const g = rig({ supported: false });
+  await settle();
+  assert.equal(g.lost.length, 1);
+  assert.match(g.lost[0], /no hardware decoder/);
+  assert.equal(await g.la.requestVerdictFrame(), null);
+});
+
+test('scan: a phone that cannot keep ahead hands the video back', async () => {
+  const g = rig();
+  await settle();
+  g.video.currentTime = 2.9; // the clip ends at 2.9: nothing newer will ever come
+  g.heard.seeking();
+  g.video.currentTime = 60;
+  await settle();
+  g.step(BEHIND_LIMIT_MS + 1);
+  await settle();
+  assert.deepEqual(g.lost, ['cannot keep ahead']);
+});
+
+test('scan: a new stream on the element detaches and says which kind of loss it was', async () => {
+  const g = rig();
+  await settle();
+  g.heard.loadstart();
+  assert.deepEqual(g.lost, ['new stream']);
+});
+
+test('init-entry: the pass, the gate, the crops and the cut all read the scanned frame', () => {
+  const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8');
+  assert.match(src, /if \(LOOKAHEAD === 1 && mediaFeed && !aheadRefused && workerVideo\(\)\) \{\s*p = attachLookahead\(video/);
+  assert.match(src, /if \(presenter && presenter\.ahead\) \{[\s\S]{0,200}cur = presenter\.gateLuma\(\);/);
+  assert.match(src, /presenter\.ahead && presenter\.regionSource\(\)\) \|\| video/);
+  assert.match(src, /presenter\.ahead && typeof newest === 'number'\) return newest;/);
+});
