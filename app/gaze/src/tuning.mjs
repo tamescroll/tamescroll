@@ -32,6 +32,7 @@ import * as personTrack from './person-track.mjs';
 import * as delayCore from './delay-core.mjs';
 import * as playerSwitch from './player-switch.mjs';
 import * as nativeClient from './native-client.mjs';
+import * as lookahead from './lookahead.mjs';
 import * as genderInput from './gender-input.mjs';
 import * as videoRegion from './video-region.mjs';
 import * as perf from './perf.mjs';
@@ -366,6 +367,11 @@ var SPEC = {
   // all and its switch is not drawn; thumbnails and feed previews are
   // unchanged. 1 brings the switch back (player-switch.mjs).
   PLAYER_VIDEO_BLUR: [0, 1, function (v) { playerSwitch.setPlayerVideoBlur(v); }],
+  // Look-ahead (lookahead.mjs, 2026-12-26): in-video blur judges the
+  // already-downloaded video ahead of the playhead instead of holding the
+  // picture back. Reachable only while PLAYER_VIDEO_BLUR is on; 0 = the
+  // delay line. Falls back to it by itself where it cannot run.
+  LOOKAHEAD: [0, 1, function (v) { lookahead.setLookahead(v); }],
   // NATIVE INFERENCE (plan 2026-09-02-native-inference). 1 = the player
   // runs its models through the TFLite engine Kotlin hands the page a
   // port for (Redmi: 255ms a verdict against 922 on WebGL); 0 = that port
@@ -485,6 +491,7 @@ var GETTERS = {
   GENDER_REFRESH_MS: function () { return personTrack.GENDER_REFRESH_MS; },
   CUT_PERSON_LOOK: function () { return personSkip.CUT_PERSON_LOOK; },
   DELAY_MS: function () { return delayCore.DELAY_MS; },
+  LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
   NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },
   RENDER_EVERY: function () { return videoRegion.RENDER_EVERY; },

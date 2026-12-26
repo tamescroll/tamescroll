@@ -20,6 +20,7 @@ import * as personTrack from '../src/person-track.mjs';
 import * as delayCore from '../src/delay-core.mjs';
 import * as playerSwitch from '../src/player-switch.mjs';
 import * as nativeClient from '../src/native-client.mjs';
+import * as lookahead from '../src/lookahead.mjs';
 import * as perf from '../src/perf.mjs';
 import * as glPresenter from '../src/gl-presenter.mjs';
 import * as videoRegion from '../src/video-region.mjs';
@@ -54,6 +55,7 @@ const SHIPPED = {
   DELAY_LATE_ATTACH: delayCore.DELAY_LATE_ATTACH,
   PLAYER_BLUR_START_OFF: playerSwitch.PLAYER_BLUR_START_OFF,
   PLAYER_VIDEO_BLUR: playerSwitch.PLAYER_VIDEO_BLUR,
+  LOOKAHEAD: lookahead.LOOKAHEAD,
   NATIVE_INFER: nativeClient.NATIVE_INFER,
   NATIVE_IMAGES: nativeClient.NATIVE_IMAGES,
   RENDER_EVERY: videoRegion.RENDER_EVERY,

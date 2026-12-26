@@ -110,7 +110,8 @@ test('start attaches (pill on), pill off and giveUp detach, loadstart restarts t
   assert.match(start, /DELAY_LATE_ATTACH === 1[\s\S]{0,200}?coverVideo\(\);/);
   const giveUp = between('function giveUp(reason, err)', 'identityMem = createIdentityMemory();');
   assert.match(giveUp, /delayDetach\(\);/);
-  assert.match(SRC, /timeline = makeTimeline\(delayCore\.DELAY_MS \+ 2000\);\s*presenter\.cover\(true\);/);
+  assert.match(SRC, /timeline = makeTimeline\(keepMs\(\)\);\s*presenter\.cover\(true\);/);
+  assert.match(SRC, /presenter && presenter\.ahead \? LEAD_MS : delayCore\.DELAY_MS\) \+ 2000/);
   assert.match(SRC, /delayDetach\(\);\s*clearEl\(video\);\s*videoRegion\.clear\(video\);\s*regionActive = false;\s*videoTracks = \[\];/);
 });
 
