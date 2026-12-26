@@ -33,6 +33,7 @@ import * as delayCore from './delay-core.mjs';
 import * as playerSwitch from './player-switch.mjs';
 import * as nativeClient from './native-client.mjs';
 import * as lookahead from './lookahead.mjs';
+import * as trackTimeline from './track-timeline.mjs';
 import * as genderInput from './gender-input.mjs';
 import * as videoRegion from './video-region.mjs';
 import * as perf from './perf.mjs';
@@ -377,6 +378,10 @@ var SPEC = {
   // How far ahead it scans. Under 1500 verdicts land after their frames;
   // past 8000 phones often have not downloaded that far.
   LOOKAHEAD_LEAD_MS: [1500, 8000, function (v) { lookahead.setLeadMs(v); }],
+  // Cover somebody from this long before a certain opposite read of them
+  // (track-timeline.mjs). Only ever covers more; ships 0, his call. Past
+  // 3000 no verdict is known that early.
+  HINDSIGHT_COVER_MS: [0, 3000, function (v) { trackTimeline.setHindsightCoverMs(v); }],
   // NATIVE INFERENCE (plan 2026-09-02-native-inference). 1 = the player
   // runs its models through the TFLite engine Kotlin hands the page a
   // port for (Redmi: 255ms a verdict against 922 on WebGL); 0 = that port
@@ -499,6 +504,7 @@ var GETTERS = {
   LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
   LOOKAHEAD_CPU: function () { return lookahead.LOOKAHEAD_CPU; },
   LOOKAHEAD_LEAD_MS: function () { return lookahead.LEAD_MS; },
+  HINDSIGHT_COVER_MS: function () { return trackTimeline.HINDSIGHT_COVER_MS; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
   NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },
   RENDER_EVERY: function () { return videoRegion.RENDER_EVERY; },

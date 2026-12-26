@@ -1,8 +1,8 @@
 // WHAT THE LOOK-AHEAD COULD DECIDE WITH THE NEXT SECONDS ALREADY JUDGED.
 //
 // In-video blur judges about 4.5s ahead of the playhead, so a presented
-// frame has later verdicts behind it. This prices the two hindsight rules
-// (track-timeline.mjs, HINDSIGHT_*) on the labelled corpus, in seconds.
+// frame has later verdicts behind it. This prices the hindsight cover rule
+// (track-timeline.mjs, HINDSIGHT_COVER_MS) on the labelled corpus, in seconds.
 //
 // Nothing shipped is restated here: the decision layer is arch-arms' own
 // control arm at the phone's cadence, the snapshots are presentTracks, the
@@ -12,13 +12,13 @@
 //
 // `horizonMs` is how far past the presented frame verdicts are known: the
 // lead less one pass. A snapshot later than that is not in the timeline yet
-// when the frame is presented, so a rule cannot see it.
+// when the frame is presented, so the rule cannot see it.
 import fs from 'fs';
 import { loadWin, makeArms, thinFrames, hisRegimeOpts, K_HIS } from './arch-arms.mjs';
 import { ROOT, winFiles } from './corpus-lib.mjs';
 import { score } from './corpus-score.mjs';
 import * as SHIPPED from './.cache/shipped.mjs';
-import { makeTimeline, pushSnapshot, pushCut, boxesAt, setHindsight } from '../src/track-timeline.mjs';
+import { makeTimeline, pushSnapshot, pushCut, boxesAt, setHindsightCoverMs } from '../src/track-timeline.mjs';
 
 const HORIZON_S = Number(process.argv[2] || 3000) / 1000;
 const STRIDE = Number(process.argv[3] || K_HIS);
@@ -56,7 +56,7 @@ function present(win, { snaps, cuts }) {
 
 const wins = winFiles().map((f) => [f.replace(/\.json$/, ''), loadWin(f)]);
 const f1 = (n) => n.toFixed(1).padStart(7);
-const CLEAR = [0, 1500, 3000, 4500], COVER = [0, 1500, 3000, 4500];
+const COVER = [0, 1500, 3000, 4500];
 console.log(`${wins.length} windows, a verdict every ${STRIDE} frames, verdicts known ${HORIZON_S}s ahead`);
 for (const g of ['man', 'woman']) {
   const banked = wins.map(([, w]) => snapshots(w, g));
@@ -65,18 +65,17 @@ for (const g of ['man', 'woman']) {
     for (const fr of frames) { const s = score(fr, g, labelOf); for (const k of KEYS) t[k] += s[k]; }
     return t;
   };
-  console.log(`\n== user ${g} ==\nclear cover  exposure falseCov phantom covered sharpOk | frames newly exposed / newly sharp ok / newly covered right / newly covered wrong`);
-  console.log('live tracks ', KEYS.map((k) => f1(sum(banked.map((b) => b.live))[k])).join(' '));
-  setHindsight(0, 0);
+  console.log(`\n== user ${g} ==\ncover exposure falseCov phantom covered sharpOk | frames newly exposed / newly sharp ok / newly covered right / newly covered wrong`);
+  console.log('live ', KEYS.map((k) => f1(sum(banked.map((b) => b.live))[k])).join(' '));
+  setHindsightCoverMs(0);
   const base = wins.map(([, w], i) => present(w, banked[i]));
   // One face alone, asked of score(): which column its half second went to.
   const outcome = (fr, F) => {
     const s = score([{ ...fr, faces: [F] }, { t: fr.t + 0.5, patches: [], faces: [] }], g, labelOf);
     return KEYS.find((k) => k !== 'phantomS' && s[k] > 0) || null;
   };
-  for (const cover of COVER) for (const clear of CLEAR) {
-    if (cover && clear && cover !== clear) continue;
-    setHindsight(clear, cover);
+  for (const cover of COVER) {
+    setHindsightCoverMs(cover);
     const got = wins.map(([, w], i) => present(w, banked[i]));
     const moved = {}, who = {};
     got.forEach((frames, i) => frames.forEach((fr, j) => {
@@ -89,7 +88,7 @@ for (const g of ['man', 'woman']) {
       }
     }));
     const t = sum(got);
-    console.log(String(clear).padStart(5), String(cover).padStart(5), '', KEYS.map((k) => f1(t[k])).join(' '), '|',
+    console.log(String(cover).padStart(5), KEYS.map((k) => f1(t[k])).join(' '), '|',
       ['exposureS', 'sharpOkS', 'coveredS', 'falseCoverS'].map((k) => moved[k] || 0).join(' / '),
       got.flat().filter((f) => f.late).length ? `LATE ${got.flat().filter((f) => f.late).length}` : '');
     if (process.env.WHO) for (const [id, ts] of Object.entries(who).sort((x, y) => y[1].length - x[1].length)) console.log(`        ${id}: ${ts.join(' ')}`);

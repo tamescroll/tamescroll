@@ -262,6 +262,11 @@ var META = {
     desc: 'How long before a moment plays it is checked. Longer gives slow phones more time.',
     dp: 0, step: 500, nextDoc: true,
   },
+  HINDSIGHT_COVER_MS: {
+    group: 'advanced', label: 'Cover earlier when sure',
+    desc: 'When a later check is sure somebody should be blurred, blur them this much earlier too. 0 is off.',
+    dp: 0, step: 500,
+  },
   NATIVE_IMAGES: {
     group: 'advanced', label: 'Native engine for thumbnails',
     desc: 'Check thumbnails on the phone’s own engine too. Off sends them back to the web worker.',

@@ -240,40 +240,39 @@ function cutBetween(tl, fromExclusive, toInclusive) {
 // cut separates the two; otherwise B's own state stands.
 function stateAt(tl, B, tb) {
   var state = settledState(tl, B, tb);
-  if (state === 'cleared') return HINDSIGHT_COVER_MS > 0 && laterSays(tl, B, tb.id, 'cover') ? 'blurred' : state;
-  if (HINDSIGHT_CLEAR_MS > 0 && !tb.flagCertain && laterSays(tl, B, tb.id, 'clear')) return 'cleared';
-  return state;
+  return state === 'cleared' && HINDSIGHT_COVER_MS > 0 && flaggedLater(tl, B, tb.id) ? 'blurred' : state;
 }
 
-// THE LOOK-AHEAD KNOWS WHAT THE NEXT SECONDS SAY. Two rules over the
-// verdicts already in the timeline past the presented frame, both within
-// one shot and one track id, each its own dial in ms and both shipping 0
-// (they move what is exposed, so they are the owner's call):
-//   clear  blurred only for want of a sure read (never a certain flag),
-//          and a later verdict clears the same track: present it cleared.
-//   cover  cleared, and a later verdict is a certain opposite read of the
-//          same track: cover it from here instead of from there.
-export var HINDSIGHT_CLEAR_MS = 0;
+// THE LOOK-AHEAD KNOWS WHAT THE NEXT SECONDS SAY. A cleared track that a
+// later verdict, in the same shot and within this many ms, reads as a
+// certain opposite is covered from here instead of from there. It moves
+// what is covered, so it ships 0 and is the owner's call.
+//
+// Priced on the 18 labelled windows (bench/hindsight.mjs, a verdict every
+// 1.5s, 1500ms): exposure 16.0 -> 14.5s and 11.0 -> 8.5s, false cover
+// 116 -> 117.5s and 187.5 -> 190.5s (man, woman). 3000 only adds false cover.
+//
+// THE OPPOSITE RULE WAS BUILT AND DROPPED: opening an unsure cover early
+// because the same track is cleared later. It saved 5.5s and 3.5s of false
+// cover for 2s more exposure each, and every newly exposed face came from a
+// shot change the cut gate missed: the clear belonged to somebody else.
 export var HINDSIGHT_COVER_MS = 0;
-export function setHindsight(clearMs, coverMs) {
-  HINDSIGHT_CLEAR_MS = clearMs;
-  HINDSIGHT_COVER_MS = coverMs;
+export function setHindsightCoverMs(v) {
+  HINDSIGHT_COVER_MS = v;
 }
 
-function laterSays(tl, B, id, what) {
-  var limit = what === 'cover' ? HINDSIGHT_COVER_MS : HINDSIGHT_CLEAR_MS;
+function flaggedLater(tl, B, id) {
   var prev = B;
   for (var k = tl.snapshots.indexOf(B) + 1; k > 0 && k < tl.snapshots.length; k++) {
     var C = tl.snapshots[k];
-    if ((C.mediaTime - B.mediaTime) * 1000 > limit) return false;
+    if ((C.mediaTime - B.mediaTime) * 1000 > HINDSIGHT_COVER_MS) return false;
     if (cutBetween(tl, prev.mediaTime, C.mediaTime)) return false;
     var tc = null;
     for (var i = 0; i < C.tracks.length; i++) {
       if (C.tracks[i].id === id) { tc = C.tracks[i]; break; }
     }
     if (!tc) return false;
-    if (tc.state === 'blurred' && tc.flagCertain) return what === 'cover';
-    if (tc.state === 'cleared' && what === 'clear') return true;
+    if (tc.state === 'blurred' && tc.flagCertain) return true;
     prev = C;
   }
   return false;

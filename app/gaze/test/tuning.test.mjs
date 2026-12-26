@@ -21,6 +21,7 @@ import * as delayCore from '../src/delay-core.mjs';
 import * as playerSwitch from '../src/player-switch.mjs';
 import * as nativeClient from '../src/native-client.mjs';
 import * as lookahead from '../src/lookahead.mjs';
+import * as trackTimeline from '../src/track-timeline.mjs';
 import * as perf from '../src/perf.mjs';
 import * as glPresenter from '../src/gl-presenter.mjs';
 import * as videoRegion from '../src/video-region.mjs';
@@ -58,6 +59,7 @@ const SHIPPED = {
   LOOKAHEAD: lookahead.LOOKAHEAD,
   LOOKAHEAD_CPU: lookahead.LOOKAHEAD_CPU,
   LOOKAHEAD_LEAD_MS: lookahead.LEAD_MS,
+  HINDSIGHT_COVER_MS: trackTimeline.HINDSIGHT_COVER_MS,
   NATIVE_INFER: nativeClient.NATIVE_INFER,
   NATIVE_IMAGES: nativeClient.NATIVE_IMAGES,
   RENDER_EVERY: videoRegion.RENDER_EVERY,
