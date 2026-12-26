@@ -378,6 +378,8 @@ var SPEC = {
   // How far ahead it scans. Under 1500 verdicts land after their frames;
   // past 8000 phones often have not downloaded that far.
   LOOKAHEAD_LEAD_MS: [1500, 8000, function (v) { lookahead.setLeadMs(v); }],
+  // A man and a woman close together are not one person.
+  DEDUPE_COVER: [0, 4, function (v) { personTrack.setDedupeCover(Math.round(v)); }],
   // One opposite-gender read this sure takes a clear back at once. 0 = two.
   REVOKE_SCORE: [0, 1, function (v) { personTrack.setRevokeScore(v); }],
   // Find shot changes from every scanned frame, not only big ones. A missed
@@ -509,6 +511,7 @@ var GETTERS = {
   LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
   LOOKAHEAD_CPU: function () { return lookahead.LOOKAHEAD_CPU; },
   LOOKAHEAD_LEAD_MS: function () { return lookahead.LEAD_MS; },
+  DEDUPE_COVER: function () { return personTrack.DEDUPE_COVER; },
   REVOKE_SCORE: function () { return personTrack.REVOKE_SCORE; },
   LOOKAHEAD_CUTS: function () { return lookahead.LOOKAHEAD_CUTS; },
   HINDSIGHT_COVER_MS: function () { return trackTimeline.HINDSIGHT_COVER_MS; },

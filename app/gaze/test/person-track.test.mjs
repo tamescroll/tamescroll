@@ -1644,3 +1644,25 @@ test('REVOKE_SCORE: one read that sure covers a cleared person, a weaker one sti
     assert.equal(after(0.9), 'cleared', '0 is off');
   } finally { pt.setRevokeScore(ships); }
 });
+
+test('DEDUPE_COVER: her read is not thrown away for being close to his', () => {
+  const his = { ...obs({ x1: 0.2, y1: 0.1, x2: 0.6, y2: 0.9 }, false, true), instant: true };
+  const near = { x1: 0.25, y1: 0.15, x2: 0.6, y2: 0.9 };
+  const sure = obs(near, true, true), unsure = obs(near, true, false);
+  const flags = (o) => pt.dedupeObservations([his, o]).map((x) => x.flagged);
+  const ships = pt.DEDUPE_COVER;
+  try {
+    for (const [mode, onSure, onUnsure] of [
+      [0, [false], [false]],
+      [1, [false, true], [false, true]],
+      [2, [false, true], [false]],
+      [3, [true], [true]],
+      [4, [true], [false]],
+    ]) {
+      pt.setDedupeCover(mode);
+      assert.deepEqual(flags(sure), onSure, 'sure, mode ' + mode);
+      assert.deepEqual(flags(unsure), onUnsure, 'unsure, mode ' + mode);
+      assert.equal(pt.dedupeObservations([his, { ...his }]).length, 1, 'one man seen twice is still one');
+    }
+  } finally { pt.setDedupeCover(ships); }
+});

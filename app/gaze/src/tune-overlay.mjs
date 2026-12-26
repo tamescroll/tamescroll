@@ -262,6 +262,11 @@ var META = {
     desc: 'How long before a moment plays it is checked. Longer gives slow phones more time.',
     dp: 0, step: 500, nextDoc: true,
   },
+  DEDUPE_COVER: {
+    group: 'advanced', label: 'People close together',
+    desc: 'What happens when two faces side by side look like one person and only one of them should be covered. 0 keeps the larger one.',
+    step: 1,
+  },
   REVOKE_SCORE: {
     group: 'advanced', label: 'Cover again at one sure look',
     desc: 'How sure one look must be to cover somebody who was already cleared. 0 always waits for a second look.',

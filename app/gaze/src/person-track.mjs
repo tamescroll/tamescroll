@@ -747,6 +747,26 @@ export function sameHuman(a, b) {
   return Math.abs(ax - bx) <= MERGE_HEAD_SEP * narrow;
 }
 
+// TWO FACES, ONE CLEARING READ. A woman close beside a man passes sameHuman
+// (boxes over 0.6 shared, heads under a head apart), `preferred` keeps the
+// larger box, and when that is his her read is gone and her patch with it
+// (old Redmi, NWoT1ZVd1Lo 743-747s, every run). When one of the two clears
+// and the other covers:
+//   0 merge them, as always      1 keep both      2 keep both only if the
+//   covering read is certain     3, 4 as 1 and 2, but keep the covering one
+export var DEDUPE_COVER = 0;
+export function setDedupeCover(v) { DEDUPE_COVER = v; }
+function clears(o) {
+  return !o.positionOnly && !o.flagged && !!o.certain;
+}
+function covers(o) {
+  if (o.positionOnly || !o.flagged || o.nullMint) return false;
+  return DEDUPE_COVER === 1 || DEDUPE_COVER === 3 || !!o.certain;
+}
+function disagree(a, b) {
+  return DEDUPE_COVER > 0 && ((clears(a) && covers(b)) || (clears(b) && covers(a)));
+}
+
 export function dedupeObservations(observations) {
   var out = [];
   for (var i = 0; i < observations.length; i++) {
@@ -754,6 +774,10 @@ export function dedupeObservations(observations) {
     var dup = -1;
     for (var j = 0; j < out.length; j++) {
       if (sameHuman(o, out[j])) {
+        if (DEDUPE_COVER < 3 && disagree(o, out[j])) {
+          bump('dedupeKeptBoth');
+          continue;
+        }
         dup = j;
         break;
       }
@@ -796,6 +820,7 @@ function preferred(a, b) {
   var aV = a.positionOnly ? 0 : 1;
   var bV = b.positionOnly ? 0 : 1;
   if (aV !== bV) return aV > bV ? a : b;
+  if (DEDUPE_COVER >= 3 && disagree(a, b)) return clears(a) ? b : a;
   var areaA = (a.box.x2 - a.box.x1) * (a.box.y2 - a.box.y1);
   var areaB = (b.box.x2 - b.box.x1) * (b.box.y2 - b.box.y1);
   return areaB > areaA ? b : a;
