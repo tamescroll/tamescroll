@@ -6151,19 +6151,24 @@ What it does show is all of them (1.7-3.3%) well under the delay line (6.9%).
 
 **DEDUPE_COVER.** The longest miss in every run was a woman close beside a
 man: `dedupeObservations` took the two for one human and kept his larger box,
-so her read was thrown away. Recorded passes of four phone runs, man user,
-summed change against today's merge:
+so her read was thrown away. Recorded passes of five phone runs, man user, 90
+minutes in all, with the head fix below:
 
-    mode                                   missed women   false cover
-    1 keep both, any covering read         -13.5          +88.0
-    2 keep both, certain covering read      -7.5           +8.5
-    3 the covering read wins, any  SHIP    -15.5          +64.0
+    DEDUPE_COVER                           missed women   that scene   false cover
+    0 merge, larger box wins               45.5           19.0         1190.5
+    2 keep both, certain covering read     34.5            8.0         1203.0
+    3 the covering read wins, any  SHIP    25.5            0           1264.5
 
-Mode 2 was built and run first (1170): 10.0s of women missed, 5.5 of them that
-same scene, where no read of her was certain. So mode 3, about 16s of false
-cover a run, on the owner's word that a missed woman matters most. One scene
-carries nearly all of the gain. In it her patch was also cut short on his side
-at 742s, probably `clampBodies`; not traced.
+Mode 2 hangs on one certain read landing, and in two of five none did. Mode 3
+costs 12s of false cover a run over mode 2 here; its one run on the phone
+(8.5s of women missed, 211s of false cover) read 28s. It ships on the owner's
+word that a missed woman matters most. One scene carries 8 of the 9s, so how
+often it helps elsewhere is not known. Woman user: +6s of false cover a run.
+
+**The head stayed behind.** A position pass moved a track's `headY` and not
+its `headX`, so a track that had taken its neighbour's head was clamped off its
+own face. Fixed: about 2.5s less false cover a run, missed women within 1.5s
+either way. Recordings only; not yet run on the phone.
 
 **The cover.** On 1167, 1168 and 1170: no fallback in 24 openings, no
 unjudged frame shown in 40 skips. First lift after a skip 3.7-4.9s p50; paused
