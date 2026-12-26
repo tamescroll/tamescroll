@@ -67,6 +67,31 @@ export function meanAbsDelta(a, b) {
   return sum / n;
 }
 
+// THE CUTS A LEVEL CANNOT SEE. CUT_DELTA compares pictures 100ms apart with
+// one number, high enough to sit above camera motion, so a cut between two
+// shots lit alike passes under it -- and whoever was cleared in the old shot
+// lends that clear to whoever stands there in the new one (21 of 30 missed
+// woman samples on the old Redmi). The look-ahead has every frame, before
+// and after: there a cut is one frame step that stands out from its
+// neighbours, at any level, while motion is many steps alike. The sliding
+// window of Yeo and Liu (1995); PySceneDetect's AdaptiveDetector is the same
+// idea.
+export var SPIKE_FLOOR = 12;
+export var SPIKE_RATIO = 3;
+export var SPIKE_SIDE = 5;
+
+/** deltas[i] is the step INTO frame i, consecutive frames. Is it a cut?
+ * Needs SPIKE_SIDE steps on both sides, or as many as there are. */
+export function isSpike(deltas, i, floor, ratio) {
+  var d = deltas[i];
+  if (!(d >= (floor || SPIKE_FLOOR))) return false;
+  var next = 0;
+  for (var k = Math.max(0, i - SPIKE_SIDE); k <= Math.min(deltas.length - 1, i + SPIKE_SIDE); k++) {
+    if (k !== i && deltas[k] > next) next = deltas[k];
+  }
+  return d >= (ratio || SPIKE_RATIO) * next;
+}
+
 /** Delta -> 'cut' | 'static' | 'motion'. */
 export function classifyScene(delta) {
   if (delta >= CUT_DELTA) return 'cut';

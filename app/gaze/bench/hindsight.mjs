@@ -14,7 +14,7 @@
 // lead less one pass. A snapshot later than that is not in the timeline yet
 // when the frame is presented, so the rule cannot see it.
 import fs from 'fs';
-import { loadWin, makeArms, thinFrames, hisRegimeOpts, K_HIS } from './arch-arms.mjs';
+import { loadWin, makeArms, thinFrames, hisRegimeOpts, K_HIS, setCutBank } from './arch-arms.mjs';
 import { ROOT, winFiles } from './corpus-lib.mjs';
 import { score } from './corpus-score.mjs';
 import * as SHIPPED from './.cache/shipped.mjs';
@@ -54,9 +54,11 @@ function present(win, { snaps, cuts }) {
   });
 }
 
+// CUTS=<bank> scores another cut detector's bank (cut-spike.mjs).
+if (process.env.CUTS) setCutBank(process.env.CUTS);
 const wins = winFiles().map((f) => [f.replace(/\.json$/, ''), loadWin(f)]);
 const f1 = (n) => n.toFixed(1).padStart(7);
-const COVER = [0, 1500, 3000, 4500];
+const COVER = (process.env.COVER || '0,1500,3000,4500').split(',').map(Number);
 console.log(`${wins.length} windows, a verdict every ${STRIDE} frames, verdicts known ${HORIZON_S}s ahead`);
 for (const g of ['man', 'woman']) {
   const banked = wins.map(([, w]) => snapshots(w, g));
