@@ -6079,3 +6079,22 @@ refused slots score under 0.12.
 
 **What is left is a model that reads the whole person.** The last line is
 its ceiling, not a promise.
+
+### HELD OUT, RUN ONCE: 986 NEW THUMBNAILS, AND IT IS WORSE THERE
+
+48 searches across regions, weddings, hijab, sport, dance, streets and
+groups. 3,742 people: 1,175 women, 1,430 men, 1,137 unsure.
+
+    user man                          missed        false cover   junk
+    today                             646 (55%)     187           33
+    body look plus mirror             585           201           31
+    cover every person with no face   477           461           59
+    perfect finder, body gender       266           214
+
+    user woman: today misses 795 of 1,430 men (56%); perfect finder with
+    body gender misses 273, false cover 348 -> 380.
+
+Same shape as the 370, larger. Streets go 101 -> 23 of 135 women, dance
+91 -> 48 of 126. Nothing was tuned on this set: it is kept to judge the
+next model. Read before training on anything: with women shown and men
+covered, 40 of 136 women in hijab searches are wrongly covered today.

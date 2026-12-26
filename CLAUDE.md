@@ -26,8 +26,8 @@ column).
 the worker only when the engine is not loaded or nearly loaded. Old Redmi:
 first screen 2.8-3.2s -> 1.1-1.5s. The first launch after an install still
 uses the worker for ~10s while the GPU kernels compile. Pictures miss about
-4 women in 10, nearly all because no face is visible (finding 55); the
-in-video look-ahead is separate work, at 1d95f07.
+4 women in 10 on common searches and 5 in 10 on a wider set, mostly because
+no face is visible (finding 55); the in-video look-ahead is separate work, at 1d95f07.
 
 **HIS RULINGS, standing:** mobile first; browser extension REVIVED
 2026-11-21 on his word (phase 1 YouTube + Reddit, `extension/README.md`);
