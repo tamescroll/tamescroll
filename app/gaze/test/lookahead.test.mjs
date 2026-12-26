@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS } from '../src/lookahead.mjs';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS, START_LEAD_S, START_WAIT_MS } from '../src/lookahead.mjs';
 
 const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
 const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
@@ -133,18 +133,19 @@ function rig(opts) {
   }
   if (opts?.size) for (const gr of feed.find(video).store.groups) Object.assign(gr.config, opts.size);
   const la = attachLookahead(video, {
-    feed, leadMs: 1000, Decoder, Chunk: function (i) { Object.assign(this, i); },
+    feed, leadMs: opts?.leadMs || 1000, Decoder, Chunk: function (i) { Object.assign(this, i); },
     now: () => clock, onLost: (w) => lost.push(w),
   });
   return { la, video, heard, fed, lost, send, rec, Decoder, step: (ms) => { clock += ms; } };
 }
 const settle = () => new Promise((r) => setTimeout(r, 70));
 
-test('scan: hardware only, starts at the playhead, never past the lead', async () => {
+test('scan: hardware only, starts far enough ahead to judge what is still to come, never past the lead', async () => {
   const g = rig();
   await settle();
   assert.equal(g.Decoder.asked.hardwareAcceleration, 'prefer-hardware');
-  assert.ok(Math.max(...g.fed) <= 0.1001, 'nothing is skipped ahead of the first passes');
+  assert.equal(g.la.starting(), false, 'there at once');
+  assert.ok(Math.min(...g.fed) === 0, 'everything from the playhead is decoded: a cut in it must be seen');
   for (let i = 0; i < 12; i++) { g.step(200); await settle(); }
   assert.ok(Math.abs(Math.max(...g.fed) - 1) < 0.11, 'the lead settles at leadMs: ' + Math.max(...g.fed));
   assert.equal(g.la.newestMediaTime(), Math.max(...g.fed));
@@ -199,7 +200,7 @@ test('init-entry: the pass, the gate, the crops and the cut all read the scanned
   // The delay line is left, cover first, once the stream has turned up.
   assert.match(src, /presenter && !presenter\.ahead &&\s*aheadPossible\(\) && mediaFeed\.has\(video\)[\s\S]{0,200}delayDetach\(\);\s*coverVideo\(\);\s*delayAttach\(\);/);
   assert.match(src, /lateAttachPending && !awaitingStream\(\)/);
-  assert.match(src, /if \(presenter && presenter\.ahead\) \{[\s\S]{0,200}gateAhead\(now, false\);\s*return;/);
+  assert.match(src, /if \(presenter && presenter\.ahead\) \{[\s\S]{0,600}gateAhead\(now, false\);\s*return;/);
   assert.match(src, /gateAhead\(now, true\);\s*lastSample = now;\s*sampling = true;\s*var myEpoch = passEpoch;/);
   assert.match(src, /presenter\.ahead && presenter\.regionSource\(\)\) \|\| video/);
   assert.match(src, /presenter\.ahead && typeof newest === 'number'\) return newest;/);
@@ -277,6 +278,11 @@ test('init-entry: with the look-ahead on, a frame no verdict has reached is cove
   assert.match(src, /setTracks\(video, render\)\) \{\s*if \(!lateCoverHolds\(\)\) \{\s*video\.classList\.remove\(dom\.PENDING_CLASS, dom\.FLAGGED_CLASS\);/);
   assert.match(src, /if \(!lateCoverHolds\(\)\) uncoverVideo\(\);\s*videoRegion\.clear\(video\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) lateCover = true;/);
+  assert.match(src, /firstVerdictPastCut\(timeline, video\.currentTime\)\)\s*\) return true;/);
+  // No pass before the scan is where a start wants it.
+  assert.match(src, /gateTick\(now\);\s*if \(presenter && presenter\.ahead && presenter\.starting\(\)\) return;/);
+  // A cut past the frame being judged must not throw that pass away.
+  assert.match(src, /if \(sampling && presenter\.leadMs\(\) >= CPU_MIN_LEAD_MS\) return;\s*gateAhead\(now, false\);/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) coverVideo\(\);\s*sampleOnce\(\);/);
 });
 
@@ -287,4 +293,23 @@ test('the cover after a skip waits for a verdict ahead of the playhead', () => {
   assert.equal(coverHolds(10.2, 10, 100), false);
   assert.equal(coverHolds(99.9, 99.95, 100), false, 'at the end there is nothing further to judge');
   assert.equal(coverHolds(10.2, 10, NaN), false, 'length unknown');
+});
+
+test('a start waits for the scan to be ahead, but not for ever', async () => {
+  assert.ok(START_LEAD_S * 1000 > 2500, 'its first pass is a CPU pass');
+  const g = rig({ leadMs: 4500 });
+  await settle();
+  // The clip is 3s long: it cannot get START_LEAD_S past 1.
+  g.video.currentTime = 1;
+  g.heard.seeking();
+  await settle();
+  assert.equal(g.la.starting(), true);
+  g.step(START_WAIT_MS);
+  assert.equal(g.la.starting(), false);
+  // The same place near the end of the video has nothing more to wait for.
+  g.video.duration = 3;
+  g.heard.seeking();
+  await settle();
+  assert.equal(g.la.starting(), false);
+  g.la.detach();
 });

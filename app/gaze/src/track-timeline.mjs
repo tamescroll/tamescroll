@@ -492,6 +492,18 @@ export function boxesAt(tl, mediaTime) {
 }
 
 /**
+ * True when nothing at or before mediaTime has been judged and a cut lies
+ * before the first snapshot: that verdict is about another shot, and says
+ * nothing about this one.
+ * @param {ReturnType<typeof makeTimeline>} tl
+ * @param {number} mediaTime
+ */
+export function firstVerdictPastCut(tl, mediaTime) {
+  var first = tl.snapshots[0];
+  return !!first && first.mediaTime > mediaTime && cutBetween(tl, mediaTime, first.mediaTime);
+}
+
+/**
  * The newest recorded snapshot, or null if the timeline is empty. For
  * the late fallback: when boxesAt returns null there is no verdict at
  * or after the presented frame yet, and the caller extrapolates from

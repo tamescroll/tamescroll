@@ -5,7 +5,7 @@
 // verbatim (rule 4's cut case).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setHindsightCoverMs, HINDSIGHT_COVER_MS,
+import { firstVerdictPastCut, setHindsightCoverMs, HINDSIGHT_COVER_MS,
   makeTimeline,
   LATE_HOLD_MS,
   LOOKAHEAD_MS,
@@ -374,4 +374,14 @@ test('hindsight cover: a cleared track is covered ahead of a certain opposite re
     assert.equal(run([[10, 'cleared'], [11, 'cleared'], [12, 'blurred', false]]), 'cleared', 'an unsure read');
     assert.equal(run([[10, 'cleared'], [11, 'cleared'], [12, 'blurred', true, 2]]), 'cleared', 'somebody else');
   } finally { setHindsightCoverMs(0); }
+});
+
+test('a first verdict behind a cut says nothing about the shot on screen', () => {
+  const tl = makeTimeline(6500);
+  assert.equal(firstVerdictPastCut(tl, 10), false, 'nothing judged is the caller\'s own case');
+  pushCut(tl, 11);
+  pushSnapshot(tl, 13, []);
+  assert.equal(firstVerdictPastCut(tl, 10), true);
+  assert.equal(firstVerdictPastCut(tl, 11), false, 'the cut frame is the new shot');
+  assert.equal(firstVerdictPastCut(tl, 13.5), false);
 });

@@ -126,11 +126,11 @@ import * as delayCore from './delay-core.mjs';
 import { playerBlurWanted, isPhoneUa, playerSwitchShown } from './player-switch.mjs';
 import { attachDelay } from './delay-presenter.mjs';
 import { attachDelayGl, PRESENTER_GL } from './gl-presenter.mjs';
-import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, coverHolds, passThreads } from './lookahead.mjs';
+import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, coverHolds, CPU_MIN_LEAD_MS, passThreads } from './lookahead.mjs';
 import * as perf from './perf.mjs';
 import { needsGenderWait, wantsGenderPreload, mustRejudgeWithNsfw } from './gender-wait.mjs';
 import * as codecProbe from './codec-probe.mjs';
-import { makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, latestSnapshot } from './track-timeline.mjs';
+import { makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, firstVerdictPastCut, latestSnapshot } from './track-timeline.mjs';
 
 // Which tfjs backend the in-page pipeline got (webgl or cpu). Read by
 // the iOS CI probe, where the worker cannot start and the page does the
@@ -2306,7 +2306,8 @@ if (
       var newest = latestSnapshot(timeline);
       if (
         presenter && presenter.ahead &&
-        coverHolds(newest ? newest.mediaTime : null, video.currentTime, video.duration)
+        (coverHolds(newest ? newest.mediaTime : null, video.currentTime, video.duration) ||
+          firstVerdictPastCut(timeline, video.currentTime))
       ) return true;
       lateCover = false;
       return false;
@@ -2387,6 +2388,7 @@ if (
       if (!p) p = attachDelay(video, host, { delayMs: delayCore.DELAY_MS, onFrame: null });
       if (!p) return;
       presenter = p;
+      lateCover = !!p.ahead;
       // Blur-in-frame (idea #5): the presenter paints the renderer's
       // rectangles when BLUR_IN_FRAME is 1; inert otherwise.
       videoRegion.setPainter(video, p.canPaint() ? p.paintPatches : null);
@@ -2906,7 +2908,11 @@ if (
       lastGateAt = now;
       if (presenter && presenter.ahead) {
         // The frames being judged are ahead of the one on screen, so their
-        // cuts are too.
+        // cuts are too. While a pass runs they can only be past the frame it
+        // judges (gateAhead ran just before it), and noticing one now would
+        // throw that pass away: it waits for the next pass, unless the lead
+        // is too short to spend.
+        if (sampling && presenter.leadMs() >= CPU_MIN_LEAD_MS) return;
         gateAhead(now, false);
         return;
       }
@@ -4202,6 +4208,7 @@ if (
       // Scene gate first: a hard cut zeroes lastSample/lastZoomAt so
       // the checks below let this very call through at full depth.
       if (isPlayer) gateTick(now);
+      if (presenter && presenter.ahead && presenter.starting()) return;
       var floor = sampleInterval;
       if (isPlayer && sceneState === 'static' && !anyBlurredTrack()) {
         // Nothing changing on screen and nothing mid-verdict: ~1Hz

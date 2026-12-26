@@ -70,14 +70,17 @@ export var STORE_BYTES_MAX = 48 * 1024 * 1024;
 var KEEP_BEHIND_S = 1;
 // Fallen behind the playhead for this long and the phone cannot do it.
 export var BEHIND_LIMIT_MS = 4000;
-// After a seek the lead is grown, not jumped to: scanning starts at the
-// playhead and runs at three times playback speed until it is LEAD ahead,
-// so the passes see everything between here and there. This is how many
-// seconds of lead one second of playing earns. At 1 the second pass after
-// a seek was judged about one pass length ahead, so its verdict landed just
-// as the playhead reached it and the cover came and went (old Redmi, 6 of
-// 10 seeks).
-var GROW = 2;
+// A SEEK STARTS THIS FAR AHEAD. The picture is covered anyway until the
+// first verdict lands, about a pass later, so that verdict is asked for a
+// moment that is still to come. Judging from the playhead and gaining on it
+// instead took two or three passes: 5s of cover on the old Redmi. Everything
+// in between is still decoded, so the cuts in it are known.
+export var START_LEAD_S = 3;
+// ...or whatever has been reached by then (a slow download, a long way from
+// the key frame).
+export var START_WAIT_MS = 1500;
+// From there to LEAD the scan gains this many seconds per second of play.
+var GROW = 1;
 // A cover put up because nothing was judged stays until a verdict is this
 // far ahead of the playhead: lifted at the first verdict it was back a
 // moment later, on and off, until the lead had grown past a pass.
@@ -95,7 +98,9 @@ export function coverHolds(judgedTo, at, duration) {
 // keeps a canvas under ~128x128 off the GPU, and drawing a hardware
 // frame to a CPU canvas is a full-frame readback, thirty times a second.
 var ATLAS_SIDE = 16;
-var ATLAS = 64;
+// Every tile but the few being written: a skip decodes three seconds at
+// once, and a frame that leaves before it is read is a cut not seen.
+var ATLAS = 240;
 // ONE READBACK, MANY FRAMES. Reading that canvas makes the page wait for
 // the GPU, and the cost is the wait, not the bytes: once per scene-gate
 // sample (10 a second) it was 15% of the old Redmi's main thread. The lead
@@ -269,6 +274,7 @@ export function attachLookahead(video, opts) {
   var from = null; // media time scanning (re)started at
   var ahead = 0; // seconds of lead earned so far, up to `lead`
   var pumpedAt = null;
+  var startedAt = null; // still racing to START_LEAD_S since then
   var behindSince = null;
   var waiters = [];
   var timer = null;
@@ -337,6 +343,9 @@ export function attachLookahead(video, opts) {
 
   function onFrame(gen, frame) {
     stats.decoded++;
+    // Four frames per timer tick is 80 a second; a start wants all the
+    // decoder can give.
+    if (gen === epoch && starting()) Promise.resolve().then(pump);
     var t = frame.timestamp / 1e6;
     // An older run's frame, one before the point asked for, or one that
     // belongs to a stretch a newer append has replaced.
@@ -440,8 +449,17 @@ export function attachLookahead(video, opts) {
     slots = [];
     gateT = null;
     from = t;
-    ahead = 0.1;
+    ahead = Math.min(lead, START_LEAD_S);
+    startedAt = now();
     behindSince = null;
+  }
+
+  function starting() {
+    if (gone || startedAt === null) return false;
+    var reach = Math.min(lead, START_LEAD_S) * (video.playbackRate || 1) - 0.3;
+    if (video.duration > 0) reach = Math.min(reach, video.duration - video.currentTime - 0.3);
+    if (now() - startedAt >= START_WAIT_MS || (latestAt !== null && latestAt >= video.currentTime + reach)) startedAt = null;
+    return startedAt !== null;
   }
 
   function target() {
@@ -635,6 +653,8 @@ export function attachLookahead(video, opts) {
       if (latestAt === null) return 0;
       return ((latestAt - video.currentTime) * 1000) / (video.playbackRate || 1);
     },
+    /** Just (re)started and not yet far enough ahead to judge. */
+    starting: starting,
     requestVerdictFrame: requestVerdictFrame,
     /** What a re-crop of the last verdict frame must be cut from. */
     regionSource: function () {

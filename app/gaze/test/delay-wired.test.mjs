@@ -24,7 +24,7 @@ function between(startMarker, endMarker) {
 test('init-entry imports the three Stage B modules', () => {
   assert.match(SRC, /import \* as delayCore from '\.\/delay-core\.mjs';/);
   assert.match(SRC, /import \{ attachDelay \} from '\.\/delay-presenter\.mjs';/);
-  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
+  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, firstVerdictPastCut, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
 });
 
 test('the presenter attaches only for a region-mode WATCH player with DELAY_MS > 0', () => {
@@ -99,7 +99,7 @@ test('a scene cut reaches the timeline', () => {
 // longer exists, at media times playback is no longer next to.
 test('the seeked handler resets the timeline beside the tracker wipe', () => {
   assert.match(SRC, /addEventListener\('seeked', function \(\) \{[\s\S]{0,300}?videoTracks = \[\];[\s\S]{0,400}?resetTimeline\(timeline\);/);
-  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
+  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, firstVerdictPastCut, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
 });
 
 test('start attaches (pill on), pill off and giveUp detach, loadstart restarts the timeline covered', () => {
