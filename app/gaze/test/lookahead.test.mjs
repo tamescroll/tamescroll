@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, LEAD_MS } from '../src/lookahead.mjs';
+import { createStore, createFeed, attachLookahead, BEHIND_LIMIT_MS, COVER_LIFT_S, coverHolds, LEAD_MS } from '../src/lookahead.mjs';
 
 const TAP = readFileSync(new URL('../../src-tauri/media-tap.js', import.meta.url), 'utf8');
 const WEBM = new Uint8Array(readFileSync(new URL('./fixtures/tiny-vp9.webm', import.meta.url)));
@@ -272,6 +272,19 @@ test('gate: one readback serves every frame since the last, sampled at the calib
 test('init-entry: with the look-ahead on, a frame no verdict has reached is covered whole, and so is a seek', () => {
   const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8');
   assert.match(src, /bumpLife\('delayVerdictLate'\);[\s\S]{0,500}if \(presenter\.ahead\) \{\s*lateCover = true;\s*if \(!video\.classList\.contains\(dom\.FLAGGED_CLASS\)\) coverVideo\(\);\s*\}\s*return null;/);
-  assert.match(src, /if \(lateCover\) \{\s*lateCover = false;\s*uncoverVideo\(\);/);
+  assert.match(src, /if \(lateCover && !lateCoverHolds\(\)\) uncoverVideo\(\);/);
+  // A finished pass must not lift it early either, with or without patches.
+  assert.match(src, /setTracks\(video, render\)\) \{\s*if \(!lateCoverHolds\(\)\) \{\s*video\.classList\.remove\(dom\.PENDING_CLASS, dom\.FLAGGED_CLASS\);/);
+  assert.match(src, /if \(!lateCoverHolds\(\)\) uncoverVideo\(\);\s*videoRegion\.clear\(video\);/);
+  assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) lateCover = true;/);
   assert.match(src, /addEventListener\('seeked'[\s\S]{0,1800}if \(presenter && presenter\.ahead\) coverVideo\(\);\s*sampleOnce\(\);/);
+});
+
+test('the cover after a skip waits for a verdict ahead of the playhead', () => {
+  assert.equal(coverHolds(null, 10, 100), true, 'nothing judged');
+  assert.equal(coverHolds(9.5, 10, 100), true, 'judged only what has already been shown');
+  assert.equal(coverHolds(10 + COVER_LIFT_S / 2, 10, 100), true, 'it would be back at once');
+  assert.equal(coverHolds(10.2, 10, 100), false);
+  assert.equal(coverHolds(99.9, 99.95, 100), false, 'at the end there is nothing further to judge');
+  assert.equal(coverHolds(10.2, 10, NaN), false, 'length unknown');
 });

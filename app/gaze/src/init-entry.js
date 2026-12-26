@@ -126,7 +126,7 @@ import * as delayCore from './delay-core.mjs';
 import { playerBlurWanted, isPhoneUa, playerSwitchShown } from './player-switch.mjs';
 import { attachDelay } from './delay-presenter.mjs';
 import { attachDelayGl, PRESENTER_GL } from './gl-presenter.mjs';
-import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, passThreads } from './lookahead.mjs';
+import { attachLookahead, createFeed, LEAD_MS, LOOKAHEAD, coverHolds, passThreads } from './lookahead.mjs';
 import * as perf from './perf.mjs';
 import { needsGenderWait, wantsGenderPreload, mustRejudgeWithNsfw } from './gender-wait.mjs';
 import * as codecProbe from './codec-probe.mjs';
@@ -2300,6 +2300,17 @@ if (
     var lastTarget = null;
     // Covered because the presented frame has no verdict yet (look-ahead).
     var lateCover = false;
+    // Every path that would lift the whole cover asks this first.
+    function lateCoverHolds() {
+      if (!lateCover) return false;
+      var newest = latestSnapshot(timeline);
+      if (
+        presenter && presenter.ahead &&
+        coverHolds(newest ? newest.mediaTime : null, video.currentTime, video.duration)
+      ) return true;
+      lateCover = false;
+      return false;
+    }
     function delayWanted() {
       return isPlayer && useRegionVideo && !feedPreview() && delayCore.DELAY_MS > 0;
     }
@@ -2401,10 +2412,7 @@ if (
           }
           return null;
         }
-        if (lateCover) {
-          lateCover = false;
-          uncoverVideo();
-        }
+        if (lateCover && !lateCoverHolds()) uncoverVideo();
         // Rule 1 hold (track-timeline.mjs): the frame ran past the newest
         // verdict and got that verdict's boxes, padded. Counted apart from
         // delayVerdictLate, which is now only the cases the hold refused.
@@ -5222,15 +5230,17 @@ if (
                 // setTracks false = player host vanished — whole blur,
                 // no person may be exposed.
                 if (videoRegion.setTracks(video, render)) {
-                  video.classList.remove(dom.PENDING_CLASS, dom.FLAGGED_CLASS);
+                  if (!lateCoverHolds()) {
+                    video.classList.remove(dom.PENDING_CLASS, dom.FLAGGED_CLASS);
+                    if (presenter) presenter.cover(false);
+                  }
                   track(video);
                   regionActive = true;
-                  if (presenter) presenter.cover(false);
                 } else {
                   coverVideo();
                 }
               } else {
-                uncoverVideo();
+                if (!lateCoverHolds()) uncoverVideo();
                 videoRegion.clear(video);
                 regionActive = false;
               }
@@ -5536,15 +5546,16 @@ lf.delayHeldLate = lf.delayHeldLate || 0;
       lastSample = 0;
       lastZoomAt = 0;
       passEpoch++;
+      // Behind the look-ahead the new spot is on screen at once, unjudged
+      // (the delay line covers itself while its ring refills). Lifted once
+      // the verdicts are ahead of the playhead again: lateCoverHolds.
+      if (presenter && presenter.ahead) lateCover = true;
       if (video.paused) {
         // Seeked while PAUSED (review A7): no pass will run until play
         // — the landed frame is unknown, so cover it whole. The first
         // pass after play replaces this with real patches.
         if (useRegionVideo) coverVideo();
       } else {
-        // The delay line covers itself while its ring refills; behind the
-        // look-ahead the new spot is on screen at once, unjudged. The first
-        // pass lifts this.
         if (presenter && presenter.ahead) coverVideo();
         sampleOnce();
       }

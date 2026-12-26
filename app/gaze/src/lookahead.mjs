@@ -71,10 +71,26 @@ var KEEP_BEHIND_S = 1;
 // Fallen behind the playhead for this long and the phone cannot do it.
 export var BEHIND_LIMIT_MS = 4000;
 // After a seek the lead is grown, not jumped to: scanning starts at the
-// playhead and runs at twice playback speed until it is LEAD ahead, so
-// the passes see everything between here and there. This is how many
-// seconds of lead one second of playing earns.
-var GROW = 1;
+// playhead and runs at three times playback speed until it is LEAD ahead,
+// so the passes see everything between here and there. This is how many
+// seconds of lead one second of playing earns. At 1 the second pass after
+// a seek was judged about one pass length ahead, so its verdict landed just
+// as the playhead reached it and the cover came and went (old Redmi, 6 of
+// 10 seeks).
+var GROW = 2;
+// A cover put up because nothing was judged stays until a verdict is this
+// far ahead of the playhead: lifted at the first verdict it was back a
+// moment later, on and off, until the lead had grown past a pass.
+export var COVER_LIFT_S = 0.15;
+
+/** May that cover not be lifted yet? */
+export function coverHolds(judgedTo, at, duration) {
+  if (typeof judgedTo !== 'number') return true;
+  // Near the end there is nothing further to judge.
+  var need = at + COVER_LIFT_S;
+  if (duration > 0 && duration - COVER_LIFT_S < need) need = duration - COVER_LIFT_S;
+  return judgedTo < need;
+}
 // 16x16 tiles on one 256x256 canvas. That size is deliberate: Chrome
 // keeps a canvas under ~128x128 off the GPU, and drawing a hardware
 // frame to a CPU canvas is a full-frame readback, thirty times a second.
