@@ -832,6 +832,7 @@ fn gaze_script(mode: &str, host: &str) -> String {
 /// set is one phone's trial of in-video blur, which ships off for everyone
 /// (PLAYER_VIDEO_BLUR 0): it takes the dials it was built with, so that the
 /// ones pushed over the air cannot turn it off or pair it with older ones.
+/// Its videos start with the blur on, which is what there is to try.
 fn gaze_tuning(preview: bool) -> String {
     if !preview {
         return ota::rules_text("tuning.json");
@@ -839,6 +840,7 @@ fn gaze_tuning(preview: bool) -> String {
     let mut dials: serde_json::Value =
         serde_json::from_str(rules::TUNING_JSON).unwrap_or_else(|_| serde_json::json!({}));
     dials["PLAYER_VIDEO_BLUR"] = serde_json::json!(1);
+    dials["PLAYER_BLUR_START_OFF"] = serde_json::json!(0);
     dials.to_string()
 }
 
@@ -4126,10 +4128,10 @@ mod tests {
     fn in_video_blur_is_on_only_in_a_preview_build() {
         let on = |p: bool| {
             let t: serde_json::Value = serde_json::from_str(&super::gaze_tuning(p)).unwrap();
-            (t["PLAYER_VIDEO_BLUR"].as_i64(), t["LOOKAHEAD"].as_i64())
+            ["PLAYER_VIDEO_BLUR", "PLAYER_BLUR_START_OFF", "LOOKAHEAD"].map(|k| t[k].as_i64())
         };
-        assert_eq!(on(false), (Some(0), Some(1)));
-        assert_eq!(on(true), (Some(1), Some(1)));
+        assert_eq!(on(false), [Some(0), Some(1), Some(1)]);
+        assert_eq!(on(true), [Some(1), Some(0), Some(1)]);
     }
 
     // THIS FUNCTION HAD NO `#[test]` AND HAD NEVER RUN.

@@ -24,6 +24,11 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// One phone's trial of in-video blur (gaze_tuning in lib.rs). It installs
+// beside the real app under its own id and name, so it needs no release key,
+// touches none of the app's data and never stands in the way of an update.
+val videoBlurPreview = System.getenv("TS_VIDEO_BLUR_PREVIEW") != null
+
 android {
     compileSdk = 36
     namespace = "app.tamescroll.client"
@@ -48,6 +53,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            if (videoBlurPreview) applicationIdSuffix = ".preview"
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
@@ -83,6 +89,7 @@ android {
         }
     }
     defaultConfig.buildConfigField("boolean", "UPDATER", "true")
+    if (videoBlurPreview) sourceSets.getByName("debug").res.srcDir("src/preview/res")
     kotlinOptions {
         jvmTarget = "1.8"
     }
