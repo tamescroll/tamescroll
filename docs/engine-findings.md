@@ -6160,15 +6160,17 @@ minutes in all, with the head fix below:
     3 the covering read wins, any  SHIP    25.5            0           1264.5
 
 Mode 2 hangs on one certain read landing, and in two of five none did. Mode 3
-costs 12s of false cover a run over mode 2 here; its one run on the phone
-(8.5s of women missed, 211s of false cover) read 28s. It ships on the owner's
+costs 12s of false cover a run over mode 2 here, but 30-40s in its two runs on
+the phone (8.5 and 8.0s of women missed, 211 and 223s of false cover, against
+9.0 and 182.5s in mode 2); the rest of that is unexplained. The scene was
+covered in both. It ships on the owner's
 word that a missed woman matters most. One scene carries 8 of the 9s, so how
 often it helps elsewhere is not known. Woman user: +6s of false cover a run.
 
 **The head stayed behind.** A position pass moved a track's `headY` and not
 its `headX`, so a track that had taken its neighbour's head was clamped off its
 own face. Fixed: about 2.5s less false cover a run, missed women within 1.5s
-either way. Recordings only; not yet run on the phone.
+either way in the recordings; the phone run with it (build 1171) shows no gain.
 
 **The cover.** On 1167, 1168 and 1170: no fallback in 24 openings, no
 unjudged frame shown in 40 skips. First lift after a skip 3.7-4.9s p50; paused
