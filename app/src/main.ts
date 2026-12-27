@@ -1049,7 +1049,13 @@ function siteGlyph(letter: string, tint?: string): HTMLElement {
   return g;
 }
 
-async function renderBringBack(readyPlatforms: Platform[]) {
+// Settings -> Sites lists what is on HOME; every other site we tame waits
+// in one closed row under it (ZV 2026-12-27: "why do these all show up when
+// I have only added Instagram and YouTube"). `others` still wear their
+// switches however they are reached, so the row stays findable. With nothing
+// on home the list is flat, so a fresh install still finds YouTube.
+async function renderBringBack(mine: Platform[], others: Platform[]) {
+  const readyPlatforms = [...mine, ...others];
   bringBack.textContent = "";
   linkRowPainters.clear();
   if (!readyPlatforms.length) {
@@ -1059,6 +1065,7 @@ async function renderBringBack(readyPlatforms: Platform[]) {
     bringBack.append(hint);
     return;
   }
+  let othersBody: HTMLElement | null = null;
   for (const platform of readyPlatforms) {
     try {
       const surfaces = await invoke<SurfaceInfo[]>("surfaces", { id: platform.id });
@@ -1121,11 +1128,32 @@ async function renderBringBack(readyPlatforms: Platform[]) {
         if (links) body.append(links);
       }
       details.append(body);
-      bringBack.append(details);
+      if (mine.length && others.includes(platform)) {
+        othersBody ??= addOtherSitesRow();
+        othersBody.append(details);
+      } else {
+        bringBack.append(details);
+      }
     } catch {
       // One platform's toggles failing to load must not block the rest.
     }
   }
+}
+
+function addOtherSitesRow(): HTMLElement {
+  const details = document.createElement("details");
+  details.className = "other-sites group";
+  const summary = document.createElement("summary");
+  summary.className = "row row-btn";
+  summary.innerHTML =
+    '<span class="row-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg></span>' +
+    '<span class="grow"><span class="row-title">Other sites</span><span class="row-sub">Not on your home screen. Still tamed if you open one here.</span></span>' +
+    '<svg class="row-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>';
+  const body = document.createElement("div");
+  body.className = "row-more";
+  details.append(summary, body);
+  bringBack.append(details);
+  return body;
 }
 
 // ---------- chosen platforms ----------
@@ -3177,15 +3205,13 @@ function refreshAll() {
   renderGreeting();
   renderManage(allPlatforms);
   renderLinksCard();
-  // Every ready site, the ones in use first (2026-12-13 audit: after
-  // Skip on a fresh install, Settings listed no YouTube until it had been
-  // opened once, yet a YouTube link from WhatsApp already opens here and
-  // wears its switches).
+  // Home is the pinned favourites, in their order. Not `chosen`: that also
+  // keeps a site opened once from a link, and one taken off home since.
   const ready = allPlatforms.filter((p) => p.ready);
-  bringBackReady = renderBringBack([
-    ...ready.filter((p) => chosen.includes(p.id)),
-    ...ready.filter((p) => !chosen.includes(p.id)),
-  ]);
+  const onHome = new Set(
+    readLibrary().bookmarks.filter((b) => b.pin).map((b) => platformForPage(b.u)).filter((p): p is Platform => p?.ready === true)
+  );
+  bringBackReady = renderBringBack([...onHome], ready.filter((p) => !onHome.has(p)));
 }
 
 // THE TOP BAR INSIDE A SITE (his 2026-10-27, #33). MainActivity draws it
@@ -3232,6 +3258,8 @@ async function openSiteSettings(page: string, returnTo: () => void = toLauncher)
     ? bringBack.querySelector<HTMLDetailsElement>(`details[data-platform="${platform.id}"]`)
     : null;
   if (details) {
+    const folded = details.closest<HTMLDetailsElement>("details.other-sites");
+    if (folded) folded.open = true;
     details.open = true;
     details.scrollIntoView({ block: "start" });
     return;
