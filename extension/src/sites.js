@@ -65,6 +65,14 @@ const ALL_SITES = [
         when: (shown) => !shown.includes('shorts'),
       },
       {
+        // Search's "Shorts" filter chip, which only its text names
+        // (app/gaze/src/page/youtube-shorts-chip.mjs).
+        id: 'youtube-shorts-chip',
+        file: 'youtube-shorts-chip.js',
+        world: 'ISOLATED',
+        when: (shown) => !shown.includes('shorts'),
+      },
+      {
         // Stops the watch player just short of its end, so autoplay and
         // the end screen never start (app/src-tauri/kid-controls.js).
         id: 'youtube-autoplay',
