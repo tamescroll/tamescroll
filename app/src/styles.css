@@ -1222,6 +1222,11 @@ details[open] > .row-more > * { animation: ui-in 0.35s cubic-bezier(0.2, 0, 0, 1
 .platform-settings summary::-webkit-details-marker { display: none; }
 .platform-settings .row { border-top: 0; }
 .platform-settings .rows .row + .row { border-top: 1px solid var(--hairline); }
+/* "Other sites": the sites not on home, flat rows inside one card. */
+.other-sites > summary { list-style: none; min-height: 64px; }
+.other-sites > summary::-webkit-details-marker { display: none; }
+.other-sites .platform-settings { background: none; border: 0; border-radius: 0; box-shadow: none; margin: 0; }
+.other-sites .platform-settings + .platform-settings { border-top: 1px solid var(--hairline); }
 .links-card .row { min-height: 72px; }
 .links-card .row-title { font-weight: 600; }
 
