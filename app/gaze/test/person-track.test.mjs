@@ -1628,3 +1628,51 @@ test('the birth rung is counted, both ways, so the device can confirm it', () =>
   assert.equal(life.birthCleared, 1);
   assert.equal(life.birthBlurred, 1);
 });
+
+test('REVOKE_SCORE: one read that sure covers a cleared person, a weaker one still waits for a second', () => {
+  const cleared = () => updatePersonTracks(
+    updatePersonTracks([], [{ ...obs(boxA, false, true), instant: true }], 250),
+    [{ ...obs(boxA, false, true), instant: true }], 250);
+  const after = (against) => updatePersonTracks(cleared(), [{ ...obs(boxA, true, true), against }], 250)[0].state;
+  assert.equal(cleared()[0].state, 'cleared');
+  const ships = pt.REVOKE_SCORE;
+  assert.equal(after(ships), 'blurred');
+  assert.equal(after(ships - 0.1), 'cleared');
+  assert.equal(after(undefined), 'cleared');
+  pt.setRevokeScore(0);
+  try {
+    assert.equal(after(0.9), 'cleared', '0 is off');
+  } finally { pt.setRevokeScore(ships); }
+});
+
+test('DEDUPE_COVER: her read is not thrown away for being close to his', () => {
+  const his = { ...obs({ x1: 0.2, y1: 0.1, x2: 0.6, y2: 0.9 }, false, true), instant: true };
+  const near = { x1: 0.25, y1: 0.15, x2: 0.6, y2: 0.9 };
+  const sure = obs(near, true, true), unsure = obs(near, true, false);
+  const flags = (o) => pt.dedupeObservations([his, o]).map((x) => x.flagged);
+  const ships = pt.DEDUPE_COVER;
+  try {
+    for (const [mode, onSure, onUnsure] of [
+      [0, [false], [false]],
+      [1, [false, true], [false, true]],
+      [2, [false, true], [false]],
+      [3, [true], [true]],
+      [4, [true], [false]],
+    ]) {
+      pt.setDedupeCover(mode);
+      assert.deepEqual(flags(sure), onSure, 'sure, mode ' + mode);
+      assert.deepEqual(flags(unsure), onUnsure, 'unsure, mode ' + mode);
+      assert.equal(pt.dedupeObservations([his, { ...his }]).length, 1, 'one man seen twice is still one');
+    }
+  } finally { pt.setDedupeCover(ships); }
+});
+
+test('a position pass moves the whole head, not only its height', () => {
+  const at = (headX) => ({ ...boxA, headX, headY: 0.2, headW: 0.1, headH: 0.12 });
+  let tracks = updatePersonTracks([], [obs(at(0.2), true, true)], 250);
+  tracks = updatePersonTracks(tracks, [{ box: { ...at(0.3), headY: 0.25 }, positionOnly: true }], 250);
+  assert.deepEqual([tracks[0].headX, tracks[0].headY], [0.3, 0.25]);
+  // A body found without its head keeps the head the track had.
+  tracks = updatePersonTracks(tracks, [{ box: { ...boxA }, positionOnly: true }], 250);
+  assert.equal(tracks[0].headX, 0.3);
+});

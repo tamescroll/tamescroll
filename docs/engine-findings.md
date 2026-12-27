@@ -6098,3 +6098,91 @@ Same shape as the 370, larger. Streets go 101 -> 23 of 135 women, dance
 91 -> 48 of 126. Nothing was tuned on this set: it is kept to judge the
 next model. Read before training on anything: with women shown and men
 covered, 40 of 136 women in hijab searches are wrongly covered today.
+
+## 56. IN-VIDEO BLUR RUNS AHEAD OF THE PLAYHEAD, ON THE CPU, AND FINDS SHOT CHANGES FROM EVERY FRAME
+
+Issue #121, old Redmi (Helio G85), 2026-12-26. `PLAYER_VIDEO_BLUR` still
+ships 0: turning it on is his call.
+
+**Why it lagged.** The checks and YouTube shared one GPU, the effect
+[arXiv 2405.01851](https://arxiv.org/html/2405.01851) measured on phones.
+Dropped frames, NWoT1ZVd1Lo 360p, 120s: about 10% with the checks on the
+GPU, 2-3% on the CPU lane. A warm phone reads 1.5-2 points worse: start
+under 39C or the number is about heat.
+
+**The look-ahead.** The page's own video bytes are decoded a second time up
+to 4.5s ahead (`lookahead.mjs`), so a verdict is there before its frame.
+Later frames also help the answer, as in
+[FGFA](https://arxiv.org/abs/1703.10025). The video is covered whole
+wherever nothing was judged. After a skip that is about 5s.
+
+**Why women were missed.** 21 of 30 missed samples were a clear earned by a
+man and inherited across a shot change: `CUT_DELTA` sees 29% of them.
+`scene-gate.isSpike` (one frame step that stands out from its neighbours;
+Yeo and Liu 1995, PySceneDetect's AdaptiveDetector) sees 96%, for 0.3 false
+ones a minute.
+
+    replay, his pace, 18 windows    missed women / 487.5s   false cover   phantom
+    old gate                        12.0                    116.0         236.0
+    spike, old tracks demoted SHIP   5.0                    150.5         344.5
+    spike, cleared ones forgotten    6.0                    137.5         237.5
+    spike, all forgotten             9.5                    102.0         138.5
+    ship + REVOKE_SCORE 0.7          4.5                    151.5         344.5
+
+The thresholds were compared on these same windows, so the replay flatters
+them. "Cleared ones forgotten" is the next dial if phantoms annoy more than
+two extra misses would.
+
+**REVOKE_SCORE.** Two opposite reads in a row take a clear back because
+reads sway; one weaker read between them reset the count and a clear that
+had slid onto a woman held. At 0.7 no labelled read was wrong (0 of 1410
+men, 0 of 975 women), so one is enough there.
+
+    phone, man user, s        women missed / 486   children / 75.5   false cover   dropped
+    default, two runs          9.5, 11.5           20.0, 15.0        213.5, 216.5   3.9, 4.8%
+    build 1164, old gate      16.0                 13.0              217.5          4.3%
+    build 1166, spike          8.5                 21.0              200.5          4.4%
+    build 1168, + REVOKE      10.0, 14.5           21.0, 8.5         196.0, 181.0   3.0, 3.7%
+    build 1170, + DEDUPE 2    10.0                 14.0              186.5          2.8%
+
+Runs of one build differ by 2 to 4.5s of women and 5 to 12s of children, so
+the phone does not rank these builds; the replay, on identical input, does.
+What it does show is all of them (1.7-3.3%) well under the delay line (6.9%).
+
+**DEDUPE_COVER.** The longest miss in every run was a woman close beside a
+man: `dedupeObservations` took the two for one human and kept his larger box,
+so her read was thrown away. Recorded passes of five phone runs, man user, 90
+minutes in all, with the head fix below:
+
+    DEDUPE_COVER                           missed women   that scene   false cover
+    0 merge, larger box wins               45.5           19.0         1190.5
+    2 keep both, certain covering read     34.5            8.0         1203.0
+    3 the covering read wins, any  SHIP    25.5            0           1264.5
+
+Mode 2 hangs on one certain read landing, and in two of five none did. Mode 3
+costs 12s of false cover a run over mode 2 here, but 30-40s in its two runs on
+the phone (8.5 and 8.0s of women missed, 211 and 223s of false cover, against
+9.0 and 182.5s in mode 2); the rest of that is unexplained. The scene was
+covered in both. It ships on the owner's
+word that a missed woman matters most. One scene carries 8 of the 9s, so how
+often it helps elsewhere is not known. Woman user: +6s of false cover a run.
+
+**The head stayed behind.** A position pass moved a track's `headY` and not
+its `headX`, so a track that had taken its neighbour's head was clamped off its
+own face. Fixed: about 2.5s less false cover a run, missed women within 1.5s
+either way in the recordings; the phone run with it (build 1171) shows no gain.
+
+**The cover.** On 1167, 1168 and 1170: no fallback in 24 openings, no
+unjudged frame shown in 40 skips. First lift after a skip 3.7-4.9s p50; paused
+after one, about 2s. At 2x the old Redmi drops 17% of frames, 7% without blur.
+
+**Tried and dropped.** Clearing somebody on later verdicts exposed people.
+`HINDSIGHT_COVER_MS` 1500 bought 1.5s with the old gate and nothing with the
+new one; it ships 0. Judging the frame a skip lands on first cost a pass and
+brought the cover back 4 times in 10; now only when paused.
+
+**What it still misses.** People close together, one track sliding onto
+another; one child read as male makes up most of the children column; and
+women whose face is not visible, whom this corpus does not label at all.
+
+Benches: `bench/cut-spike.mjs`, `bench/hindsight.mjs` (CUTS, WIPE, REVOKE).

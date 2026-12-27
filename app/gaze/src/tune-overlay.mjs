@@ -247,6 +247,41 @@ var META = {
     desc: 'Run the models through the phone’s own engine instead of the browser. Off falls back to the web worker.',
     bool: true,
   },
+  LOOKAHEAD: {
+    group: 'advanced', label: 'Check the video ahead',
+    desc: 'Check the video a moment before it plays, so nothing is held back or redrawn. Off uses the delayed picture instead.',
+    bool: true, nextDoc: true,
+  },
+  LOOKAHEAD_CPU: {
+    group: 'advanced', label: 'Processor threads for videos',
+    desc: 'How many processor threads check the video ahead. 0 uses the graphics chip, which is faster per check but makes the video stutter.',
+    dp: 0, step: 1,
+  },
+  LOOKAHEAD_LEAD_MS: {
+    group: 'advanced', label: 'How far ahead to check',
+    desc: 'How long before a moment plays it is checked. Longer gives slow phones more time.',
+    dp: 0, step: 500, nextDoc: true,
+  },
+  DEDUPE_COVER: {
+    group: 'advanced', label: 'People close together',
+    desc: 'What happens when two faces side by side look like one person and only one of them should be covered. 0 keeps the larger one.',
+    step: 1,
+  },
+  REVOKE_SCORE: {
+    group: 'advanced', label: 'Cover again at one sure look',
+    desc: 'How sure one look must be to cover somebody who was already cleared. 0 always waits for a second look.',
+    step: 0.05,
+  },
+  LOOKAHEAD_CUTS: {
+    group: 'advanced', label: 'Catch every shot change',
+    desc: 'Notice quiet shot changes too, so nobody keeps the clear mark of the person before. Covers people a little longer.',
+    bool: true,
+  },
+  HINDSIGHT_COVER_MS: {
+    group: 'advanced', label: 'Cover earlier when sure',
+    desc: 'When a later check is sure somebody should be blurred, blur them this much earlier too. 0 is off.',
+    dp: 0, step: 500,
+  },
   NATIVE_IMAGES: {
     group: 'advanced', label: 'Native engine for thumbnails',
     desc: 'Check thumbnails on the phone’s own engine too. Off sends them back to the web worker.',

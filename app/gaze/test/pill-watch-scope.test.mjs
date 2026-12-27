@@ -7,7 +7,7 @@ const src = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8
 // Slice to MARKERS, never a character count: a fixed window silently
 // stops covering the block as the comments above it grow, which has
 // already cost this repo two rounds.
-const block = src.slice(src.indexOf('var chromeHidden'), src.indexOf('}, 250);'));
+const block = src.slice(src.indexOf('var chromeHidden'), src.indexOf('}, 250);', src.indexOf('var chromeHidden')));
 
 test('the pill and the gear are hidden off the watch page', () => {
   assert.ok(block.includes('setChrome(feedPreview())'), 'the visibility gate must be the path');

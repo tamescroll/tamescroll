@@ -85,7 +85,7 @@ test('faceMeta: certain same-gender clears, certain opposite flags, low score fl
   // carries `instant` - one read this confident clears without waiting
   // for CLEAR_STREAK_N. `instant` is never set on the flag side.
   assert.deepEqual(m[0], { flagged: false, certain: true, instant: true, weak: true });
-  assert.deepEqual(m[1], { flagged: true, certain: true });
+  assert.deepEqual(m[1], { flagged: true, certain: true, against: 0.9 });
   // 0.1 is below GENDER_MIN_SCORE, so it is not even weak evidence.
   assert.deepEqual(m[2], { flagged: true, certain: false, instant: false, weak: false });
 });
@@ -102,7 +102,7 @@ test('faceMeta: the CLEAR direction pays the high bar (asymmetric certainty)', (
   // The flag direction keeps the LOW bar: a 0.3-certain opposite read
   // still flags with certainty (fail-safe stays cheap).
   const f = faceMeta('man', [female(0.3)]);
-  assert.deepEqual(f[0], { flagged: true, certain: true });
+  assert.deepEqual(f[0], { flagged: true, certain: true, against: 0.3 });
 });
 
 test('faceMeta: child faces never clear — gender untrusted below GENDER_ADULT_AGE', () => {

@@ -5,7 +5,7 @@
 // verbatim (rule 4's cut case).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { shotSeen, setHindsightCoverMs, HINDSIGHT_COVER_MS,
   makeTimeline,
   LATE_HOLD_MS,
   LOOKAHEAD_MS,
@@ -347,4 +347,47 @@ test('resetTimeline empties snapshots and cuts and keeps the window', () => {
   assert.deepEqual(tl.cuts, []);
   assert.equal(tl.keepMs, 3500);
   assert.equal(boxesAt(tl, 10.2), null);
+});
+
+test('hindsight cover ships off', () => {
+  assert.equal(HINDSIGHT_COVER_MS, 0);
+});
+
+// [time, state, certain opposite read?] per verdict of one track.
+function hindsightState(verdicts, at, cut) {
+  const tl = makeTimeline(20000);
+  if (cut) pushCut(tl, cut);
+  for (const [t, state, flagCertain, id] of verdicts)
+    pushSnapshot(tl, t, [{ id: id || 1, box: { x1: 0.3, y1: 0.3, x2: 0.5, y2: 0.7 }, state, flagCertain }]);
+  return boxesAt(tl, at)[0].state;
+}
+
+test('hindsight cover: a cleared track is covered ahead of a certain opposite read of it, and of nothing less', () => {
+  const run = (v, cut) => hindsightState(v, 10.5, cut);
+  const later = [[10, 'cleared'], [11, 'cleared'], [12, 'cleared'], [13, 'blurred', true]];
+  assert.equal(run(later), 'cleared', 'off');
+  setHindsightCoverMs(3000);
+  try {
+    assert.equal(run(later), 'blurred');
+    assert.equal(run(later, 12.5), 'cleared', 'a cut between');
+    assert.equal(run([[10, 'cleared'], [11, 'cleared'], [14.5, 'blurred', true]]), 'cleared', 'too late');
+    assert.equal(run([[10, 'cleared'], [11, 'cleared'], [12, 'blurred', false]]), 'cleared', 'an unsure read');
+    assert.equal(run([[10, 'cleared'], [11, 'cleared'], [12, 'blurred', true, 2]]), 'cleared', 'somebody else');
+  } finally { setHindsightCoverMs(0); }
+});
+
+test('a shot no verdict fell in is not "nobody there"', () => {
+  const tl = makeTimeline(6500);
+  assert.equal(shotSeen(tl, 10), false);
+  pushSnapshot(tl, 11, []);
+  assert.equal(shotSeen(tl, 10), false, 'whoever leaves before the first verdict is in no verdict');
+  assert.equal(shotSeen(tl, 11.5), true);
+  pushCut(tl, 12);
+  assert.equal(shotSeen(tl, 12.2), false, 'a new shot, nothing after it yet');
+  pushSnapshot(tl, 14, []);
+  assert.equal(shotSeen(tl, 12.2), true);
+  pushCut(tl, 13);
+  assert.deepEqual(boxesAt(tl, 12.5), [], 'what makes it dangerous');
+  assert.equal(shotSeen(tl, 12.5), false, 'a cut on both sides and no verdict between');
+  assert.equal(shotSeen(tl, 13), true);
 });

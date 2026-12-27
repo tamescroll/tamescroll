@@ -185,13 +185,18 @@ export const thinFrames = (win, e) => ({ ...win, frames: win.frames.map((fr, i) 
  * exposure and false cover and phantom all at once, same shape as
  * engine-findings 13a. Old triple, config unchanged otherwise: man
  * 22.5/136.5/547.5, woman 25.5/201.5/628.0.
+ *
+ * MOVED at finding 56 (2026-12-26): REVOKE_SCORE 0 -> 0.7. Old triple, and
+ * what the dial at 0 still gives: man 13.5/115.5/439.0, woman
+ * 15.0/180.0/522.5. DEDUPE_COVER 0 -> 3: man phantom
+ * 440.0 -> 442.0, nothing else.
  */
 export const CONTROL = {
-  config: 'PTRACK_IOU_MIN 0.15, CUT_DELTA 60, PTRACK_ASSIGN optimal, PTRACK_MIN_COAST_PASSES 1.75',
-  since: 1105,
+  config: 'PTRACK_IOU_MIN 0.15, CUT_DELTA 60, PTRACK_ASSIGN optimal, PTRACK_MIN_COAST_PASSES 1.75, REVOKE_SCORE 0.7, DEDUPE_COVER 3',
+  since: 1170,
   regime: 'his-regime.json (derived HIS_EFFZOOM/K_HIS, phase-i I1)',
-  man: { exposureS: 13.5, falseCoverS: 115.5, phantomS: 439.0 },
-  woman: { exposureS: 15.0, falseCoverS: 180.0, phantomS: 522.5 },
+  man: { exposureS: 12.5, falseCoverS: 116.5, phantomS: 442.0 },
+  woman: { exposureS: 13.5, falseCoverS: 180.0, phantomS: 526.5 },
 };
 
 export function hisRegimeOpts(g, told) {
@@ -486,7 +491,7 @@ export function makeArms(mod) {
     box: box || personFromFace(f, ASPECT),
     signal: f.nm >= nmFloor(),
     flagged: m.flagged, certain: m.certain, abstained: m.abstained,
-    instant: m.instant, weak: m.weak, nullMint: !!m.nullRead,
+    instant: m.instant, against: m.against || 0, weak: m.weak, nullMint: !!m.nullRead,
     // THE RAW SIGMOID, so the tracker's GENDER_TRACK_MEAN sees the
     // same field the shipped observation builder puts on it
     // (init-entry.js). An arm that omits it does not disable the
@@ -668,7 +673,8 @@ export function makeArms(mod) {
         // with the swept axis the way the wipe did, but it is why a cut
         // arm's ABSOLUTE exposure is still a bound rather than a figure.
         if (cutHere && !o.cutNoDemote) {
-          tracks = o.cutWipe ? [] : demoteTracks(tracks);
+          tracks = o.cutWipe === 'cleared' ? demoteTracks(tracks.filter((t) => t.state !== 'cleared'))
+            : o.cutWipe ? [] : demoteTracks(tracks);
           held = o.hold ? [] : null;
         }
         let base = faceMeta(g, fr.faces.map(readOf));
@@ -1085,6 +1091,9 @@ export function makeArms(mod) {
         obs = dedupeObservations(obs);
         tracks = updatePersonTracks(tracks, obs, dt, held);
         if (o.hold) held = tracks.nullHeld || [];
+        // A bench of what is PRESENTED needs the tracks themselves, at the
+        // frames where the app would have made a snapshot (hindsight.mjs).
+        if (o.onTracks) o.onTracks({ fi, t: fr.t, tracks, cut: cutHere, verdict: fr._labelFaces === undefined || fr !== fr0 });
         out.push(frameOut(fr, tracks));
       }
       // Reported on the result so an arm cannot claim a measured extent

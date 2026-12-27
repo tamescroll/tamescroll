@@ -435,3 +435,19 @@ test('a throw on the FIRST reposition of a fresh entry still starts the render l
     vr.clear(video);
   }
 });
+
+test('with a timeline attached, nobody to draw still starts the loop that asks it', () => {
+  const { video } = playerWithVideo({ left: 0, top: 0, width: 640, height: 360 });
+  let asked = 0;
+  try {
+    assert.equal(vr.setTracks(video, []), false, 'no timeline, no loop');
+    assert.equal(vr.rendering(video), false);
+    vr.setTimeline(video, () => { asked++; return null; });
+    vr.setTracks(video, []);
+    assert.equal(vr.rendering(video), true);
+    assert.ok(asked > 0);
+  } finally {
+    vr.clearTimeline(video);
+    vr.clear(video);
+  }
+});

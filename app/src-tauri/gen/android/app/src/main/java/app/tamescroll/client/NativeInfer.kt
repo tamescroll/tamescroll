@@ -52,6 +52,9 @@ class NativeInfer(private val ctx: Context) {
   companion object {
     private const val TAG = "TsNative"
     private const val MAX_CONSECUTIVE_ERRORS = 3
+    private const val CPU_LANE_PRIORITY = 5
+    // The second copy is given back once no video has used it for a while.
+    private const val CPU_LANE_IDLE_MS = 60_000L
     // Model 3 is the SPLIT graph (spikes/native/HEADS-REPORT.md):
     // movenet-heads.tflite stops at the six conv heads (101 ops, no
     // TopK/GatherNd/ArgMax -- the GPU delegate takes it whole) and
@@ -152,7 +155,7 @@ class NativeInfer(private val ctx: Context) {
   val imagesSoon: Boolean get() = loadedBefore && !imagesReady && !loadFailed
   private var loadWhy = ""
   private var initMs = 0
-  private var port: WebMessagePortCompat? = null
+  @Volatile private var port: WebMessagePortCompat? = null
   // NATIVE_CPU_MASK / NATIVE_NPU (native-client.mjs `configure`): bit i
   // of cpuMask forces model (i+1) onto XNNPACK CPU regardless of GPU
   // availability; flags bit 0 says whether the page allows an NPU
@@ -178,12 +181,60 @@ class NativeInfer(private val ctx: Context) {
   // is told `native-failed` once and served status 1 from then on; the
   // NEXT page gets a fresh chance, because the failure may have been its
   // own (a bad crop size) rather than the engine's.
-  private var deadForThisPage = false
+  @Volatile private var deadForThisPage = false
   @Volatile private var closed = false
   // GPU_KERNEL_CACHE: logged once, either side, so a device that never
   // gets the cache (dir failure) or falls back (API throw) is visible
   // without spamming per-model.
   private var warnedGpuCache = false
+
+  // THE CPU LANE (2026-12-26): a second copy of the three player models on
+  // XNNPACK, for video judged ahead of time (lookahead.mjs). On the old
+  // Redmi the GPU inference is what makes the video drop frames: 9.95%
+  // dropped with it, 2.85% with the same work on the CPU, 1% with no blur.
+  // The CPU is slower, and the look-ahead is what makes slower free. The
+  // page asks per request (modelId's second byte = thread count), so the
+  // first passes after a seek, which nobody can wait for, stay on the GPU.
+  //
+  // Everything below lives on `ts-infer-cpu` only. It runs a little under
+  // normal priority, and XNNPACK's workers inherit that, so the decoder and
+  // the page go first.
+  private val cpuThread = lazy { HandlerThread("ts-infer-cpu", CPU_LANE_PRIORITY).also { it.start() } }
+  private val cpuHandler by lazy { Handler(cpuThread.value.looper) }
+  private val cpuModels = HashMap<Int, LoadedModel>()
+  private var cpuThreads = 0
+  private val cpuIdle = Runnable { releaseCpuModels() }
+
+  private fun releaseCpuModels() {
+    for (m in cpuModels.values) closeModel(m)
+    cpuModels.clear()
+  }
+
+  /** On ts-infer: hand one request to the CPU lane, with the port it came
+   * in on. By the time it is answered another page may own `port`, and
+   * request ids repeat from page to page. */
+  private fun serveOnCpu(reqId: Int, id: Int, threads: Int, w: Int, h: Int, buf: ByteArray) {
+    val from = port ?: return
+    cpuHandler.post {
+      if (closed || from !== port) return@post
+      cpuHandler.removeCallbacks(cpuIdle)
+      cpuHandler.postDelayed(cpuIdle, CPU_LANE_IDLE_MS)
+      val model = try {
+        if (threads != cpuThreads) { releaseCpuModels(); cpuThreads = threads }
+        cpuModels.getOrPut(id) { loadModel(id, MODEL_ASSET.getValue(id), allowGpu = false, record = false, threads = threads) }
+      } catch (e: Throwable) {
+        // No copy to be had (memory): the shipping engine answers instead.
+        Log.w(TAG, "cpu lane unavailable for model=$id: " + e.message)
+        handler.post {
+          val m = models[id]
+          if (closed || from !== port) return@post
+          if (m == null) replyError(reqId, from) else serve(m, reqId, w, h, buf, from)
+        }
+        return@post
+      }
+      serve(model, reqId, w, h, buf, from)
+    }
+  }
 
   init {
     handler.post {
@@ -573,7 +624,7 @@ class NativeInfer(private val ctx: Context) {
    * @param record false for a shadow or trial copy, so a throwaway
    *   interpreter never rewrites what the report says about the
    *   shipping one. */
-  private fun loadModel(id: Int, assetBase: String, allowGpu: Boolean = true, record: Boolean = true): LoadedModel {
+  private fun loadModel(id: Int, assetBase: String, allowGpu: Boolean = true, record: Boolean = true, threads: Int = 4): LoadedModel {
     val t0 = SystemClock.elapsedRealtimeNanos()
     val bytes = loadAssetModel("$assetBase.tflite")
     var delegate: GpuDelegate? = null
@@ -622,7 +673,7 @@ class NativeInfer(private val ctx: Context) {
     if (interp == null) {
       // XNNPACK on 4 threads is still 1.8x the WebGL path on the Redmi.
       // Also where a forced CPU mask bit for this model lands.
-      interp = Interpreter(bytes, Interpreter.Options().setNumThreads(4).setUseXNNPACK(true))
+      interp = Interpreter(bytes, Interpreter.Options().setNumThreads(threads).setUseXNNPACK(true))
       backend = "cpu"
     }
     val candidate = buildModel(id, interp, delegate, backend)
@@ -969,11 +1020,22 @@ class NativeInfer(private val ctx: Context) {
     // flags. Runs on this same ts-infer thread, so a rebuild can never
     // race a model frame -- the port has exactly one reader.
     if (modelId == 0) { handleConfig(reqId, w, h); return }
+    val lane = modelId ushr 8
+    if (lane != 0) {
+      val id = modelId and 0xFF
+      if (lane > 4 || id !in MODEL_ASSET) replyError(reqId) else serveOnCpu(reqId, id, lane, w, h, buf)
+      return
+    }
     val model = models[modelId] ?: run { replyError(reqId); return }
+    serve(model, reqId, w, h, buf, port)
+  }
+
+  /** One request on one model, on the thread that owns that model. */
+  private fun serve(model: LoadedModel, reqId: Int, w: Int, h: Int, buf: ByteArray, to: WebMessagePortCompat?) {
     // The page sends exactly the model's input size; a mismatch is the
     // page's bug and is answered, never resized here.
     if (w != model.inputW || h != model.inputH || buf.size.toLong() < 16L + w.toLong() * h.toLong() * 4L) {
-      replyError(reqId)
+      replyError(reqId, to)
       return
     }
     val t0 = SystemClock.elapsedRealtimeNanos()
@@ -999,17 +1061,18 @@ class NativeInfer(private val ctx: Context) {
       }
       model.consecutiveErrors = 0
       val elapsedNanos = SystemClock.elapsedRealtimeNanos() - t0
-      reply(reqId, 0, outputsToSend, (elapsedNanos / 1000L).toInt())
+      reply(reqId, 0, outputsToSend, (elapsedNanos / 1000L).toInt(), to)
       // ADPF hint feed (PerfBridge.hint): only real inferences count as
-      // "work" here, never a CONFIG rebuild.
-      try { onInferenceDuration?.invoke(elapsedNanos) } catch (_: Throwable) {}
+      // "work" here, never a CONFIG rebuild, and only ts-infer's: the
+      // hint session is made from that thread's id.
+      if (Process.myTid() == inferTid) try { onInferenceDuration?.invoke(elapsedNanos) } catch (_: Throwable) {}
     } catch (e: Throwable) {
-      Log.w(TAG, "native inference failed model=$modelId: " + e.message)
+      Log.w(TAG, "native inference failed model=${model.id}: " + e.message)
       model.consecutiveErrors++
-      replyError(reqId)
+      replyError(reqId, to)
       if (model.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS && !deadForThisPage) {
         deadForThisPage = true
-        postFailed("model $modelId failed $MAX_CONSECUTIVE_ERRORS times in a row: " + (e.message ?: e.toString()))
+        postFailed("model ${model.id} failed $MAX_CONSECUTIVE_ERRORS times in a row: " + (e.message ?: e.toString()))
       }
     }
   }
@@ -1104,10 +1167,10 @@ class NativeInfer(private val ctx: Context) {
     buf.rewind()
   }
 
-  private fun replyError(reqId: Int) = reply(reqId, 1, emptyArray(), 0)
+  private fun replyError(reqId: Int, to: WebMessagePortCompat? = port) = reply(reqId, 1, emptyArray(), 0, to)
 
-  private fun reply(reqId: Int, status: Int, outputs: Array<ByteBuffer>, elapsedUs: Int) {
-    val p = port ?: return
+  private fun reply(reqId: Int, status: Int, outputs: Array<ByteBuffer>, elapsedUs: Int, to: WebMessagePortCompat? = port) {
+    val p = to ?: return
     var total = 16
     for (o in outputs) total += 4 + o.capacity()
     // Output buffers are in native order, which is little-endian on every
@@ -1214,6 +1277,7 @@ class NativeInfer(private val ctx: Context) {
     }
     val msg = JSONObject()
       .put("type", "native-ready")
+      .put("cpuLane", 1)
       .put("backend", worstBackend())
       .put("backends", backendsJson())
       .put("npu", npuState())
@@ -1260,6 +1324,10 @@ class NativeInfer(private val ctx: Context) {
       port = null
       thread.quitSafely()
       trialThread?.quitSafely()
+    }
+    if (cpuThread.isInitialized()) {
+      cpuHandler.post { releaseCpuModels() }
+      cpuThread.value.quitSafely()
     }
   }
 }

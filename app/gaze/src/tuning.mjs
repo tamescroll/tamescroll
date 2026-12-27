@@ -32,6 +32,8 @@ import * as personTrack from './person-track.mjs';
 import * as delayCore from './delay-core.mjs';
 import * as playerSwitch from './player-switch.mjs';
 import * as nativeClient from './native-client.mjs';
+import * as lookahead from './lookahead.mjs';
+import * as trackTimeline from './track-timeline.mjs';
 import * as genderInput from './gender-input.mjs';
 import * as videoRegion from './video-region.mjs';
 import * as perf from './perf.mjs';
@@ -366,6 +368,27 @@ var SPEC = {
   // all and its switch is not drawn; thumbnails and feed previews are
   // unchanged. 1 brings the switch back (player-switch.mjs).
   PLAYER_VIDEO_BLUR: [0, 1, function (v) { playerSwitch.setPlayerVideoBlur(v); }],
+  // Look-ahead (lookahead.mjs, 2026-12-26): in-video blur judges the
+  // already-downloaded video ahead of the playhead instead of holding the
+  // picture back. Reachable only while PLAYER_VIDEO_BLUR is on; 0 = the
+  // delay line. Falls back to it by itself where it cannot run.
+  LOOKAHEAD: [0, 1, function (v) { lookahead.setLookahead(v); }],
+  // CPU threads for its passes, 0 = on the GPU (lookahead.mjs).
+  LOOKAHEAD_CPU: [0, 4, function (v) { lookahead.setLookaheadCpu(v); }],
+  // How far ahead it scans. Under 1500 verdicts land after their frames;
+  // past 8000 phones often have not downloaded that far.
+  LOOKAHEAD_LEAD_MS: [1500, 8000, function (v) { lookahead.setLeadMs(v); }],
+  // A man and a woman close together are not one person.
+  DEDUPE_COVER: [0, 4, function (v) { personTrack.setDedupeCover(Math.round(v)); }],
+  // One opposite-gender read this sure takes a clear back at once. 0 = two.
+  REVOKE_SCORE: [0, 1, function (v) { personTrack.setRevokeScore(v); }],
+  // Find shot changes from every scanned frame, not only big ones. A missed
+  // one lends a cleared person's mark to whoever stands there next.
+  LOOKAHEAD_CUTS: [0, 1, function (v) { lookahead.setLookaheadCuts(v); }],
+  // Cover somebody from this long before a certain opposite read of them
+  // (track-timeline.mjs). Only ever covers more; ships 0, his call. Past
+  // 3000 no verdict is known that early.
+  HINDSIGHT_COVER_MS: [0, 3000, function (v) { trackTimeline.setHindsightCoverMs(v); }],
   // NATIVE INFERENCE (plan 2026-09-02-native-inference). 1 = the player
   // runs its models through the TFLite engine Kotlin hands the page a
   // port for (Redmi: 255ms a verdict against 922 on WebGL); 0 = that port
@@ -485,6 +508,13 @@ var GETTERS = {
   GENDER_REFRESH_MS: function () { return personTrack.GENDER_REFRESH_MS; },
   CUT_PERSON_LOOK: function () { return personSkip.CUT_PERSON_LOOK; },
   DELAY_MS: function () { return delayCore.DELAY_MS; },
+  LOOKAHEAD: function () { return lookahead.LOOKAHEAD; },
+  LOOKAHEAD_CPU: function () { return lookahead.LOOKAHEAD_CPU; },
+  LOOKAHEAD_LEAD_MS: function () { return lookahead.LEAD_MS; },
+  DEDUPE_COVER: function () { return personTrack.DEDUPE_COVER; },
+  REVOKE_SCORE: function () { return personTrack.REVOKE_SCORE; },
+  LOOKAHEAD_CUTS: function () { return lookahead.LOOKAHEAD_CUTS; },
+  HINDSIGHT_COVER_MS: function () { return trackTimeline.HINDSIGHT_COVER_MS; },
   NATIVE_INFER: function () { return nativeClient.NATIVE_INFER; },
   NATIVE_IMAGES: function () { return nativeClient.NATIVE_IMAGES; },
   RENDER_EVERY: function () { return videoRegion.RENDER_EVERY; },

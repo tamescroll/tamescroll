@@ -24,7 +24,7 @@ function between(startMarker, endMarker) {
 test('init-entry imports the three Stage B modules', () => {
   assert.match(SRC, /import \* as delayCore from '\.\/delay-core\.mjs';/);
   assert.match(SRC, /import \{ attachDelay \} from '\.\/delay-presenter\.mjs';/);
-  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
+  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, shotSeen, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
 });
 
 test('the presenter attaches only for a region-mode WATCH player with DELAY_MS > 0', () => {
@@ -82,15 +82,15 @@ test('a verdict pass reads the newest ring frame and the tracker result is snaps
   // otherwise never reach a presented frame (2026-09-02, the Linus
   // false-cover root cause).
   assert.match(SRC, /nullHeld = videoTracks\.nullHeld \|\| \[\];\s*if \(presenter\) pushSnapshot\(timeline, passMediaTime, presentTracks\(videoTracks\)\);/);
-  assert.match(SRC, /var b = boxesAt\(timeline, m\);\s*if \(!b\) \{\s*bumpLife\('delayVerdictLate'\);\s*lastTarget = null;\s*return null;\s*\}[\s\S]{0,600}?var merged = mergePresented\(b\);\s*lastTarget = \{ m: m, entries: b, merged: merged \};\s*return merged;/);
+  assert.match(SRC, /var b = boxesAt\(timeline, m\);[\s\S]{0,400}?if \(!b\) \{\s*bumpLife\('delayVerdictLate'\);\s*lastTarget = null;[\s\S]{0,600}?return null;\s*\}[\s\S]{0,700}?var merged = mergePresented\(b\);\s*lastTarget = \{ m: m, entries: b, merged: merged \};\s*return merged;/);
 });
 
 test('a scene cut reaches the timeline', () => {
   // M4: the cut is keyed where the RING says the jump is, not at the
   // gate sample; the window's far edge is the previous sample's frame.
-  assert.match(SRC, /bumpLife\('cutDetected'\);\s*if \(presenter\) pushCut\(timeline, locateCutMediaTime\(gateFrom\)\);/);
+  assert.match(SRC, /bumpLife\('cutDetected'\);\s*if \(presenter\) pushCut\(timeline, locateCutMediaTime\(gateFrom, gateTo\)\);/);
   assert.match(SRC, /var gateFrom = prevGateMedia;\s*prevGateMedia = presenter \? cutMediaTime\(\) : null;/);
-  assert.match(SRC, /function locateCutMediaTime\(gateFrom\) \{[\s\S]{0,300}?presenter\.locateCut\(gateFrom, to\)[\s\S]{0,200}?bumpLife\('cutLocated'\)[\s\S]{0,200}?bumpLife\('cutUnlocated'\);\s*return to;/);
+  assert.match(SRC, /function locateCutMediaTime\(gateFrom, gateTo\) \{[\s\S]{0,300}?presenter\.locateCut\(gateFrom, to\)[\s\S]{0,200}?bumpLife\('cutLocated'\)[\s\S]{0,200}?bumpLife\('cutUnlocated'\);\s*return to;/);
   assert.match(SRC, /function cutMediaTime\(\) \{[\s\S]{0,400}?presenter\.newestMediaTime\(\)[\s\S]{0,200}?Math\.min\(video\.currentTime, /);
 });
 
@@ -99,7 +99,7 @@ test('a scene cut reaches the timeline', () => {
 // longer exists, at media times playback is no longer next to.
 test('the seeked handler resets the timeline beside the tracker wipe', () => {
   assert.match(SRC, /addEventListener\('seeked', function \(\) \{[\s\S]{0,300}?videoTracks = \[\];[\s\S]{0,400}?resetTimeline\(timeline\);/);
-  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
+  assert.match(SRC, /import \{ makeTimeline, resetTimeline, pushSnapshot, pushCut, boxesAt, shotSeen, latestSnapshot \} from '\.\/track-timeline\.mjs';/);
 });
 
 test('start attaches (pill on), pill off and giveUp detach, loadstart restarts the timeline covered', () => {
@@ -110,7 +110,8 @@ test('start attaches (pill on), pill off and giveUp detach, loadstart restarts t
   assert.match(start, /DELAY_LATE_ATTACH === 1[\s\S]{0,200}?coverVideo\(\);/);
   const giveUp = between('function giveUp(reason, err)', 'identityMem = createIdentityMemory();');
   assert.match(giveUp, /delayDetach\(\);/);
-  assert.match(SRC, /timeline = makeTimeline\(delayCore\.DELAY_MS \+ 2000\);\s*presenter\.cover\(true\);/);
+  assert.match(SRC, /timeline = makeTimeline\(keepMs\(\)\);\s*presenter\.cover\(true\);/);
+  assert.match(SRC, /presenter && presenter\.ahead \? LEAD_MS \* MAX_RATE : delayCore\.DELAY_MS\) \+ 2000/);
   assert.match(SRC, /delayDetach\(\);\s*clearEl\(video\);\s*videoRegion\.clear\(video\);\s*regionActive = false;\s*videoTracks = \[\];/);
 });
 

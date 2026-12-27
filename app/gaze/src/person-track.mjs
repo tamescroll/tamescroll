@@ -183,6 +183,7 @@ function meanRewrite(t, obs) {
   out.certain = !!m.certain;
   out.instant = !!m.instant;
   out.weak = !!m.weak;
+  out.against = m.against || 0;
   // `abstained`, `childAbstain`, `nullMint` and `signal` are carried
   // through UNTOUCHED. They are facts about this frame's crop, and the
   // branch above already refused to run at all when any abstention is
@@ -746,6 +747,29 @@ export function sameHuman(a, b) {
   return Math.abs(ax - bx) <= MERGE_HEAD_SEP * narrow;
 }
 
+// TWO FACES, ONE CLEARING READ. A woman close beside a man passes sameHuman
+// (boxes over 0.6 shared, heads under a head apart), `preferred` keeps the
+// larger box, and when that is his her read is gone and her patch with it
+// (old Redmi, NWoT1ZVd1Lo 743-747s, every run). When one of the two clears
+// and the other covers:
+//   0 merge them, as always      1 keep both      2 keep both only if the
+//   covering read is certain     3, 4 as 1 and 2, but keep the covering one
+// Recorded passes of four phone runs, man user, missed women / false cover:
+// 1 -13.5/+88.0s, 2 -7.5/+8.5, 3 -15.5/+64.0 (finding 56). 2 did nothing in
+// two of the four: beside him she is often read, but never surely.
+export var DEDUPE_COVER = 3;
+export function setDedupeCover(v) { DEDUPE_COVER = v; }
+function clears(o) {
+  return !o.positionOnly && !o.flagged && !!o.certain;
+}
+function covers(o) {
+  if (o.positionOnly || !o.flagged || o.nullMint) return false;
+  return DEDUPE_COVER === 1 || DEDUPE_COVER === 3 || !!o.certain;
+}
+function disagree(a, b) {
+  return DEDUPE_COVER > 0 && ((clears(a) && covers(b)) || (clears(b) && covers(a)));
+}
+
 export function dedupeObservations(observations) {
   var out = [];
   for (var i = 0; i < observations.length; i++) {
@@ -753,6 +777,10 @@ export function dedupeObservations(observations) {
     var dup = -1;
     for (var j = 0; j < out.length; j++) {
       if (sameHuman(o, out[j])) {
+        if (DEDUPE_COVER < 3 && disagree(o, out[j])) {
+          bump('dedupeKeptBoth');
+          continue;
+        }
         dup = j;
         break;
       }
@@ -795,6 +823,7 @@ function preferred(a, b) {
   var aV = a.positionOnly ? 0 : 1;
   var bV = b.positionOnly ? 0 : 1;
   if (aV !== bV) return aV > bV ? a : b;
+  if (DEDUPE_COVER >= 3 && disagree(a, b)) return clears(a) ? b : a;
   var areaA = (a.box.x2 - a.box.x1) * (a.box.y2 - a.box.y1);
   var areaB = (b.box.x2 - b.box.x1) * (b.box.y2 - b.box.y1);
   return areaB > areaA ? b : a;
@@ -1311,9 +1340,12 @@ function matchedStep(t, obs, dt) {
       // here it would be wiped by every fast pass and the head-scaled top
       // pad would revert to the body fraction one frame after it applied.
       headH: t.headH,
-      headX: t.headX,
+      // The head moves with the box, both ways. headX stayed behind while
+      // headY followed, so a track that had once taken its neighbour's head
+      // was clamped off its own face (old Redmi, NWoT1ZVd1Lo 742s).
+      headX: obs.box && typeof obs.box.headX === 'number' ? obs.box.headX : t.headX,
       headY: pickHeadY(obs, t),
-      headW: t.headW,
+      headW: obs.box && typeof obs.box.headW === 'number' ? obs.box.headW : t.headW,
       core: pickCore(obs, t),
       coreFresh: coreFresh(obs),
       // Previous OBSERVED size, for the S11 size-step probe. Measured on
@@ -1416,7 +1448,12 @@ function matchedStep(t, obs, dt) {
     // strictly stronger evidence than anything that granted it — re-blurs
     // it immediately. Without this, the weak clear would widen the
     // exposure window rather than only the false-cover one.
-    if (state !== 'cleared' || flagStreak >= 2 || stale) {
+    // REVOKE_SCORE: a read this sure needs no second one. The second may
+    // not come: any weaker read between two certain ones zeroes the streak,
+    // so a clear that slid from a man onto the woman beside him stood until
+    // its TTL while she was being read female (old Redmi, 4u3jS 1618s).
+    var sure = REVOKE_SCORE > 0 && obs.against >= REVOKE_SCORE;
+    if (state !== 'cleared' || flagStreak >= 2 || stale || sure) {
       // COUNT THE REVOCATIONS, SPLIT BY WHAT ACTUALLY REVOKED.
       //
       // S10 measured cleared->blurred on a SURVIVING track at 0.117/s,
@@ -1441,6 +1478,7 @@ function matchedStep(t, obs, dt) {
       // the constant is not moved until it is.
       if (state !== 'cleared') bump('flagBlurFresh');
       else if (stale && flagStreak < 2) bump('flagDemoteStale');
+      else if (flagStreak < 2) bump('flagDemoteSure');
       else {
         bump('flagDemote');
         if (abstainStreak > 0) bump('flagDemoteMixed');
@@ -1925,6 +1963,15 @@ var lastCadenceMs = 0;
 // against one more pass a graphic must persist. OTA dial, his call.
 export var NULL_HOLD_PASSES = 1;
 export function setNullHoldPasses(v) { NULL_HOLD_PASSES = v; }
+
+// One certain opposite-gender read at or above this score revokes a clear on
+// its own; 0 = two in a row, always. The two are there because gender reads
+// sway (owner, 2026-08-24); at 0.7 none did on the labelled windows (0 of
+// 1410 men read female, 0 of 975 women read male; at 0.6, 4 of one woman).
+// Replay, man user: missed women 5.0 -> 4.5 of 487.5s, false cover 150.5 ->
+// 151.5. Woman user unchanged.
+export var REVOKE_SCORE = 0.7;
+export function setRevokeScore(v) { REVOKE_SCORE = v; }
 
 export function setCoastPasses(v) {
   PTRACK_MIN_COAST_PASSES = v;

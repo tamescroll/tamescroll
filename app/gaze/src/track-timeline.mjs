@@ -239,6 +239,46 @@ function cutBetween(tl, fromExclusive, toInclusive) {
 // 'cleared' iff the snapshot right after B has the same id cleared and no
 // cut separates the two; otherwise B's own state stands.
 function stateAt(tl, B, tb) {
+  var state = settledState(tl, B, tb);
+  return state === 'cleared' && HINDSIGHT_COVER_MS > 0 && flaggedLater(tl, B, tb.id) ? 'blurred' : state;
+}
+
+// THE LOOK-AHEAD KNOWS WHAT THE NEXT SECONDS SAY. A cleared track that a
+// later verdict, in the same shot and within this many ms, reads as a
+// certain opposite is covered from here instead of from there. It moves
+// what is covered, so it ships 0 and is the owner's call.
+//
+// Priced on the 18 labelled windows (bench/hindsight.mjs, a verdict every
+// 1.5s, 1500ms): exposure 16.0 -> 14.5s and 11.0 -> 8.5s, false cover
+// 116 -> 117.5s and 187.5 -> 190.5s (man, woman). 3000 only adds false cover.
+//
+// THE OPPOSITE RULE WAS BUILT AND DROPPED: opening an unsure cover early
+// because the same track is cleared later. It saved 5.5s and 3.5s of false
+// cover for 2s more exposure each, and every newly exposed face came from a
+// shot change the cut gate missed: the clear belonged to somebody else.
+export var HINDSIGHT_COVER_MS = 0;
+export function setHindsightCoverMs(v) {
+  HINDSIGHT_COVER_MS = v;
+}
+
+function flaggedLater(tl, B, id) {
+  var prev = B;
+  for (var k = tl.snapshots.indexOf(B) + 1; k > 0 && k < tl.snapshots.length; k++) {
+    var C = tl.snapshots[k];
+    if ((C.mediaTime - B.mediaTime) * 1000 > HINDSIGHT_COVER_MS) return false;
+    if (cutBetween(tl, prev.mediaTime, C.mediaTime)) return false;
+    var tc = null;
+    for (var i = 0; i < C.tracks.length; i++) {
+      if (C.tracks[i].id === id) { tc = C.tracks[i]; break; }
+    }
+    if (!tc) return false;
+    if (tc.state === 'blurred' && tc.flagCertain) return true;
+    prev = C;
+  }
+  return false;
+}
+
+function settledState(tl, B, tb) {
   if (tb.state !== 'blurred' || !tb.clearPending) return tb.state;
   var idx = tl.snapshots.indexOf(B);
   if (idx === -1) return tb.state;
@@ -449,6 +489,22 @@ export function boxesAt(tl, mediaTime) {
   }
 
   return out;
+}
+
+/**
+ * May mediaTime be shown on what this timeline knows? False when nothing at
+ * or before it was judged (whoever leaves before the first verdict is in no
+ * verdict), and when a cut lies on both sides of it with no verdict between:
+ * that whole shot was never looked at, and boxesAt answers "nobody".
+ * @param {ReturnType<typeof makeTimeline>} tl
+ * @param {number} mediaTime
+ */
+export function shotSeen(tl, mediaTime) {
+  var A = findA(tl, mediaTime);
+  if (!A) return false;
+  if (!cutBetween(tl, A.mediaTime, mediaTime)) return true;
+  var B = findB(tl, mediaTime);
+  return !!B && !cutBetween(tl, mediaTime, B.mediaTime);
 }
 
 /**

@@ -87,6 +87,8 @@ class MainActivity : TauriActivity() {
     // ts_probe marker is what tells us the system chose us for it.
     private const val YOUTUBE_PKG = "com.google.android.youtube"
     private const val PROBE_URL = "https://youtu.be/jNQXAC9IVRw?ts_probe=1"
+    // Where the classes live: not packageName, which the blur preview changes.
+    private const val CLASSES = "app.tamescroll.client"
     // Manifest activity-alias that puts YouTube in the app list (1140).
     private const val YOUTUBE_ENTRY = "YouTubeEntry"
     // The other eight sites' app-list entries (aliases in the manifest,
@@ -142,7 +144,7 @@ class MainActivity : TauriActivity() {
     // The app-list entry (activity-alias, 1140) carries no extra: the
     // component name it was launched through is the platform.
     val cls = intent?.component?.className
-    PLATFORM_IDS.firstOrNull { cls == "$packageName.${entryName(it)}" }?.let { return it }
+    PLATFORM_IDS.firstOrNull { cls == "$CLASSES.${entryName(it)}" }?.let { return it }
     val id = intent?.getStringExtra("ts_platform") ?: return null
     return if (id in PLATFORM_IDS) id else null
   }
@@ -580,7 +582,7 @@ class MainActivity : TauriActivity() {
               resources.getIdentifier("shortcut_$id", "drawable", packageName)
                 .takeIf { it != 0 } ?: R.mipmap.ic_launcher))
             .setIntent(Intent(Intent.ACTION_VIEW)
-              .setClassName(packageName, "$packageName.MainActivity")
+              .setClassName(packageName, "$CLASSES.MainActivity")
               .putExtra("ts_platform", id))
             .build()
         }
@@ -592,7 +594,7 @@ class MainActivity : TauriActivity() {
     }
 
     private fun entryComponent(id: String) =
-      android.content.ComponentName(packageName, "$packageName.${entryName(id)}")
+      android.content.ComponentName(packageName, "$CLASSES.${entryName(id)}")
 
     private fun entryListed(id: String): Boolean =
       packageManager.getComponentEnabledSetting(entryComponent(id)) ==

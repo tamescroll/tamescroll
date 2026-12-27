@@ -842,7 +842,9 @@ export function faceMeta(userGender, faces) {
       });
     } else {
       certain = directed && adult && f.score >= GENDER_MIN_SCORE;
-      out.push({ flagged: true, certain: certain });
+      // `against`: how sure a certain opposite read is (person-track's
+      // REVOKE_SCORE).
+      out.push({ flagged: true, certain: certain, against: certain ? f.score : 0 });
     }
   }
   return out;
