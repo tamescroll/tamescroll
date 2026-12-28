@@ -13,6 +13,7 @@ import { start as instagramAi } from './instagram-ai.mjs';
 import { start as linkedinFeed } from './linkedin-feed.mjs';
 import { start as redditDiscovery } from './reddit-discovery.mjs';
 import { toNewReddit } from './old-reddit.mjs';
+import { start as youtubeShortsChip } from './youtube-shorts-chip.mjs';
 import { startStatus } from './hidden-status.mjs';
 
 const SCRIPTS = {
@@ -25,6 +26,7 @@ const SCRIPTS = {
   'linkedin-feed': linkedinFeed,
   'reddit-discovery': redditDiscovery,
   'old-reddit': toNewReddit,
+  'youtube-shorts-chip': youtubeShortsChip,
 };
 
 const cfg = globalThis.__TS_PAGE_CFG__ || {};
