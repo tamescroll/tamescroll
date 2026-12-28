@@ -18,6 +18,13 @@ name: iOS TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: >-
+          Version for this build, such as 0.1.154. Apple closes a version
+          to new builds once it is approved. Empty: the one in tauri.conf.json.
+        type: string
+        default: ''
   # Or push a tag like ios-b1, or a commit whose message contains
   # [testflight]. Both work from any branch, so a build can go out
   # before this workflow reaches main (workflow_dispatch only sees
@@ -133,8 +140,11 @@ jobs:
 
       # The build number must rise with every upload; the run number does.
       - name: Build the signed app
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           pnpm tauri ios build --ci --target aarch64
+          ${VERSION:+--config "{\"version\":\"$VERSION\"}"}
           --export-method app-store-connect
           --build-number ${{ github.run_number }}
 
@@ -143,8 +153,12 @@ jobs:
           IPA=$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)
           [ -n "$IPA" ] || { echo "no .ipa produced"; exit 1; }
           echo "uploading $IPA"
+          # altool can exit 0 after Apple refused the build (run 304,
+          # 2026-12-28), so read what it says too.
+          set -o pipefail
           xcrun altool --upload-app -t ios -f "$IPA" \
-            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER" 2>&1 | tee "$RUNNER_TEMP/altool.txt"
+          ! grep -qE 'UPLOAD FAILED|Failed to upload' "$RUNNER_TEMP/altool.txt"
 
       - name: Remove the key
         if: always()

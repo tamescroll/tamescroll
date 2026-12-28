@@ -142,6 +142,7 @@ class TsWebkitPlugin: Plugin {
   var webFullScreen: NSLayoutConstraint?
   /// A YouTube video covers the whole screen (ios-fullscreen.js).
   var videoFullScreen = false
+  var wasLandscape = false
   var barHeight: NSLayoutConstraint?
   static let barFull: CGFloat = 52
   static let barStrip: CGFloat = 24
@@ -545,6 +546,10 @@ final class TouchLockHandler: NSObject, WKScriptMessageHandler {
 /// it can never leave the app without its bar.
 extension TsWebkitPlugin {
   func installFullscreenBridge(_ webview: WKWebView) {
+    // iPad gets YouTube's desktop page and its windows do not turn on
+    // request: Apple's player stays there. Without this handler the page
+    // script does nothing.
+    guard UIDevice.current.userInterfaceIdiom == .phone else { return }
     let controller = webview.configuration.userContentController
     controller.add(FullscreenHandler(owner: self), name: "tsFullscreen")
     controller.addUserScript(
@@ -568,6 +573,8 @@ extension TsWebkitPlugin {
     }
     // tao's view controller answers UIKit from these three properties.
     guard let vc = webview.window?.rootViewController else { return }
+    let scene = webview.window?.windowScene
+    if on { wasLandscape = scene?.interfaceOrientation.isLandscape ?? false }
     func set(_ setter: String, _ key: String, _ value: Any) {
       if vc.responds(to: NSSelectorFromString(setter)) { vc.setValue(value, forKey: key) }
     }
@@ -579,8 +586,9 @@ extension TsWebkitPlugin {
     // when the phone does.
     if #available(iOS 16.0, *) {
       vc.setNeedsUpdateOfSupportedInterfaceOrientations()
-      let want: UIInterfaceOrientationMask = on && landscape ? .landscape : .portrait
-      webview.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: want)) { error in
+      // Leaving goes back to how the phone was held on the way in.
+      let want: UIInterfaceOrientationMask = (on ? landscape : wasLandscape) ? .landscape : .portrait
+      scene?.requestGeometryUpdate(.iOS(interfaceOrientations: want)) { error in
         NSLog("TsFullscreen: the screen did not turn: \(error)")
       }
     }
