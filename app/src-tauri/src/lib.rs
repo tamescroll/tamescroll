@@ -2637,8 +2637,8 @@ fn ios_ci_open(app: tauri::AppHandle) {
             set_user_gender_state(g);
         }
         if let Some(ids) = &shown {
-            let ids = ids.split(',').map(String::from).collect();
-            set_shown_map(Some(HashMap::from([(platform.id.to_string(), ids)])));
+            // The opened platform's own list, which outranks the map.
+            set_shown_state(ids.split(',').map(String::from).collect());
         }
         let target = page.as_deref().unwrap_or(platform.url);
         set_shown_platform(platform.id);

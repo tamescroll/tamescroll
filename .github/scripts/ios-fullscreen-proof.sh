@@ -23,14 +23,14 @@ xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null
 xcrun simctl launch "$DEVICE" "$BUNDLE" --ts-open=youtube --ts-shown=child_lock \
   "--ts-page=https://m.youtube.com/watch?v=aqz-KE-bpKQ" \
   "--ts-eval=25:$REPORT" \
-  "--ts-eval=26:$PRESS" \
-  "--ts-eval=32:$REPORT" \
-  "--ts-eval=38:$LOCK" \
-  "--ts-eval=40:$REPORT" \
-  "--ts-eval=46:$HOLD" \
-  "--ts-eval=52:$REPORT" \
-  "--ts-eval=54:$PRESS" \
-  "--ts-eval=60:$REPORT"
+  "--ts-eval=32:$PRESS" \
+  "--ts-eval=38:$REPORT" \
+  "--ts-eval=44:$LOCK" \
+  "--ts-eval=46:$REPORT" \
+  "--ts-eval=52:$HOLD" \
+  "--ts-eval=60:$REPORT" \
+  "--ts-eval=62:$PRESS" \
+  "--ts-eval=68:$REPORT"
 shot() {
   for _ in $(seq 90); do
     F=$(find "$DATA/Library/Caches" -name "eval-$1.txt" | head -1)
