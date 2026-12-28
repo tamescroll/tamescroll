@@ -538,6 +538,13 @@
   function onFullscreen() {
     place(veil);
     place(btn);
+    // On its side, an iPhone's rounded corner and camera cut-out reach
+    // into the bottom left of the screen: clear them there. Elsewhere the
+    // padlock keeps its place beside the home pill.
+    if (btn) {
+      btn.style.left = window.__TS_FS__ && fullscreen()
+        ? "calc(12px + env(safe-area-inset-left, 0px))" : "52px";
+    }
   }
 
   function boot() {

@@ -39,6 +39,7 @@ class TsWebkitPlugin: Plugin {
     // go back, including from a platform to the launcher.
     webview.allowsBackForwardNavigationGestures = true
     installTouchLockBridge(webview)
+    installFullscreenBridge(webview)
     webview.configuration.userContentController.add(ShortcutsOpener(), name: "tsShortcuts")
     // The blur's face models answer here (TsInfer.swift); the page finds
     // them through lib.rs's native-port stash.
@@ -66,6 +67,7 @@ class TsWebkitPlugin: Plugin {
       let underClock = webview.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor)
       self.webUnderClock = underClock
       self.webUnderBar = webview.topAnchor.constraint(equalTo: bar.bottomAnchor)
+      self.webFullScreen = webview.topAnchor.constraint(equalTo: superview.topAnchor)
       NSLayoutConstraint.activate([
         bar.topAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.topAnchor),
         bar.leadingAnchor.constraint(equalTo: superview.leadingAnchor),
@@ -137,6 +139,9 @@ class TsWebkitPlugin: Plugin {
   var topBarAddress: UIButton?
   var topBarUrl = ""
   var webUnderClock: NSLayoutConstraint?
+  var webFullScreen: NSLayoutConstraint?
+  /// A YouTube video covers the whole screen (ios-fullscreen.js).
+  var videoFullScreen = false
   var barHeight: NSLayoutConstraint?
   static let barFull: CGFloat = 52
   static let barStrip: CGFloat = 24
@@ -242,11 +247,17 @@ class TsWebkitPlugin: Plugin {
         setBarShown(!video, animated: !bar.isHidden)
       }
     }
-    guard bar.isHidden == onSite else { return }
-    bar.isHidden = !onSite
-    webUnderClock?.isActive = !onSite
-    webUnderBar?.isActive = onSite
+    // In full screen the bar stays away; leaving puts it back.
+    guard !videoFullScreen, bar.isHidden == onSite else { return }
+    placeWeb(onSite ? webUnderBar : webUnderClock, barHidden: !onSite)
     paintBand(webview)
+  }
+
+  /// The web view's top edge hangs from exactly one of three places.
+  func placeWeb(_ top: NSLayoutConstraint?, barHidden: Bool) {
+    topBar?.isHidden = barHidden
+    NSLayoutConstraint.deactivate([webUnderClock, webUnderBar, webFullScreen].compactMap { $0 })
+    top?.isActive = true
   }
 
   /// Dragging the page up folds the bar into the strip. Dragging down
@@ -524,6 +535,71 @@ final class TouchLockHandler: NSObject, WKScriptMessageHandler {
     guard message.frameInfo.isMainFrame else { return }
     let locked = (message.body as? Bool) ?? ((message.body as? NSNumber)?.boolValue ?? false)
     DispatchQueue.main.async { self.owner?.setTouchLocked(locked) }
+  }
+}
+
+/// Full screen for YouTube videos (ios-fullscreen.js). The page makes the
+/// video fill the web view; this makes the web view fill the screen and
+/// turns it on its side, which the phone's rotation lock does not stop.
+/// Every page starts out of full screen, so a page that goes away while in
+/// it can never leave the app without its bar.
+extension TsWebkitPlugin {
+  func installFullscreenBridge(_ webview: WKWebView) {
+    let controller = webview.configuration.userContentController
+    controller.add(FullscreenHandler(owner: self), name: "tsFullscreen")
+    controller.addUserScript(
+      WKUserScript(
+        source: "try { window.webkit.messageHandlers.tsFullscreen.postMessage({ on: false }); } catch (e) {}",
+        injectionTime: .atDocumentStart, forMainFrameOnly: true))
+  }
+
+  func setVideoFullScreen(_ on: Bool, landscape: Bool) {
+    guard let webview = webview, on != videoFullScreen, topBar != nil else { return }
+    videoFullScreen = on
+    if on {
+      placeWeb(webFullScreen, barHidden: true)
+      webview.superview?.backgroundColor = .black
+    } else {
+      // Put the top edge back somewhere valid first: updateTopBar only
+      // acts when the bar is on the wrong side.
+      placeWeb(webUnderClock, barHidden: true)
+      updateTopBar(webview)
+      paintBand(webview)
+    }
+    // tao's view controller answers UIKit from these three properties.
+    guard let vc = webview.window?.rootViewController else { return }
+    func set(_ setter: String, _ key: String, _ value: Any) {
+      if vc.responds(to: NSSelectorFromString(setter)) { vc.setValue(value, forKey: key) }
+    }
+    set("setPrefersStatusBarHidden:", "prefersStatusBarHidden", on)
+    set("setPrefersHomeIndicatorAutoHidden:", "prefersHomeIndicatorAutoHidden", on)
+    let allowed: UIInterfaceOrientationMask = on ? (landscape ? .landscape : .portrait) : .allButUpsideDown
+    set("setSupportedInterfaceOrientations:", "supportedInterfaceOrientations", allowed.rawValue)
+    // Before iOS 16 an app cannot ask for a turn: there the video turns
+    // when the phone does.
+    if #available(iOS 16.0, *) {
+      vc.setNeedsUpdateOfSupportedInterfaceOrientations()
+      let want: UIInterfaceOrientationMask = on && landscape ? .landscape : .portrait
+      webview.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: want)) { error in
+        NSLog("TsFullscreen: the screen did not turn: \(error)")
+      }
+    }
+  }
+}
+
+/// Only YouTube's own page may ask: taking the bar away also hides the
+/// address, which no other site should be able to do.
+final class FullscreenHandler: NSObject, WKScriptMessageHandler {
+  weak var owner: TsWebkitPlugin?
+  init(owner: TsWebkitPlugin) { self.owner = owner }
+  func userContentController(
+    _ userContentController: WKUserContentController, didReceive message: WKScriptMessage
+  ) {
+    guard message.frameInfo.isMainFrame, let ask = message.body as? [String: Any] else { return }
+    let host = message.frameInfo.securityOrigin.host
+    let on = (ask["on"] as? Bool ?? false) && (host == "youtube.com" || host.hasSuffix(".youtube.com"))
+    let landscape = ask["landscape"] as? Bool ?? true
+    DispatchQueue.main.async { self.owner?.setVideoFullScreen(on, landscape: landscape) }
   }
 }
 
