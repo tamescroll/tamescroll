@@ -538,12 +538,14 @@
   function onFullscreen() {
     place(veil);
     place(btn);
-    // On its side, an iPhone's rounded corner and camera cut-out reach
-    // into the bottom left of the screen: clear them there. Elsewhere the
-    // padlock keeps its place beside the home pill.
+    // In an iPhone's full screen YouTube keeps Like, Dislike, Share and
+    // Save along the bottom left, so the padlock goes to the middle of the
+    // left edge, clear of the camera cut-out. Elsewhere it keeps its place
+    // beside the home pill.
     if (btn) {
-      btn.style.left = window.__TS_FS__ && fullscreen()
-        ? "calc(12px + env(safe-area-inset-left, 0px))" : "52px";
+      var side = window.__TS_FS__ && fullscreen();
+      btn.style.left = side ? "calc(12px + env(safe-area-inset-left, 0px))" : "52px";
+      btn.style.bottom = side ? "calc(50% - 17px)" : "14px";
     }
   }
 

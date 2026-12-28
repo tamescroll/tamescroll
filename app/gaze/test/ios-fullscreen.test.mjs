@@ -66,6 +66,16 @@ test("a call for Apple's player lands here too, and a second one leaves", () => 
   assert.equal(p.document.fullscreenElement, null);
 });
 
+test("YouTube's own button asks for the bare video, in and out", async () => {
+  const p = page();
+  await p.video.requestFullscreen();
+  assert.equal(p.document.fullscreenElement, p.player, 'the padlock cannot be drawn inside a video');
+  assert.ok('onfullscreenchange' in p.document);
+  await p.video.requestFullscreen();
+  assert.equal(p.document.fullscreenElement, null);
+  assert.equal(p.asked.at(-1).on, false);
+});
+
 test('a page that asks both ways stays in full screen', async () => {
   const p = page();
   await p.player.requestFullscreen();

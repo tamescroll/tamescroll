@@ -113,7 +113,13 @@
     writable: true,
     value: function () {
       if (!this.isConnected) return Promise.reject(new TypeError("Element is not connected"));
-      enter(this, "element");
+      // On an iPhone YouTube's button always asks for the bare <video>, to
+      // go in and to come out (measured 2026-12-28). Nothing can be drawn
+      // inside a <video>, so the player around it goes full screen, and
+      // the second ask leaves.
+      var box = this.tagName === "VIDEO" && this.closest(PLAYER);
+      if (box && current === box) leave();
+      else enter(box || this, "element");
       return Promise.resolve();
     },
   });
@@ -126,6 +132,11 @@
     },
   });
   define(Document.prototype, "fullscreenElement", { get: function () { return current; } });
+  // YouTube looks for this name before it listens for the event; without
+  // it the button goes on saying "Enter full screen".
+  if (!("onfullscreenchange" in document)) {
+    define(Document.prototype, "onfullscreenchange", { writable: true, value: null });
+  }
   define(Document.prototype, "fullscreenEnabled", { get: function () { return true; } });
 
   // Apple's player. The page never learns the video went full screen this
