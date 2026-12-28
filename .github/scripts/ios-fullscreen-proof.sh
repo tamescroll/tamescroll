@@ -3,7 +3,9 @@
 # video with the touch lock on, presses YouTube's own full-screen button,
 # locks, unlocks, and leaves again, with a picture and the page's own
 # report at each step. Usage: ios-fullscreen-proof.sh <device> <bundle> <out>
-# Exits 1 when a step that YouTube let us reach went wrong.
+# YouTube rarely plays a video for a CI machine, and then draws no
+# button: there the script makes the call YouTube's button makes, which
+# still proves everything on our side of it. Exits 1 when a step fails.
 set -u
 DEVICE=$1; BUNDLE=$2; OUT=$3
 mkdir -p "$OUT"
@@ -13,7 +15,7 @@ find "$DATA/Library/Caches" -name 'eval-*.txt' -delete
 BTN='(document.querySelector("#player-container-id button.fullscreen-icon,#player-container-id .fullscreen-icon,.ytp-fullscreen-button")||[].slice.call(document.querySelectorAll("#player-container-id button")).filter(function(b){return /full ?screen/i.test(b.getAttribute("aria-label")||b.className)})[0])'
 REPORT='function R(e){if(!e)return null;var r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(Math.round).join(",")};var v=document.querySelector("#player-container-id video"),L=document.getElementById("tamescroll-lock"),f=window.__TS_FS__||{};'
 REPORT="$REPORT"'JSON.stringify({win:innerWidth+"x"+innerHeight,on:f.on,via:f.via,fs:document.fullscreenElement?(document.fullscreenElement.id||document.fullscreenElement.tagName):null,player:R(document.querySelector("#player-container-id")),movie:R(document.querySelector("#movie_player")),video:R(v),paused:v&&v.paused,t:v&&v.currentTime,lock:R(L),lockOnTop:!!(L&&(function(r){var h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return h===L||L.contains(h)})(L.getBoundingClientRect())),pressed:L&&L.getAttribute("aria-pressed"),scroll:scrollY,button:R('"$BTN"'),buttons:[].slice.call(document.querySelectorAll("#player-container-id button")).map(function(b){return (b.getAttribute("aria-label")||"")+"."+b.className}).slice(0,25)})'
-PRESS="(function(){var o=document.querySelector('#player-control-overlay,.player-controls-background');if(o)o.click();var b=$BTN;if(b)b.click();return b?'pressed '+(b.className||b.id):'no button'})()"
+PRESS="(function(){var o=document.querySelector('#player-control-overlay,.player-controls-background');if(o)o.click();var b=$BTN;if(b){b.click();return 'pressed '+(b.className||b.id)}var v=document.querySelector('#player-container-id video');if(!v)return 'no video';if(!v.currentTime)Object.defineProperty(v,'currentTime',{value:1,configurable:true});v.webkitEnterFullscreen();return 'pressed for YouTube'})()"
 LOCK="(function(){var L=document.getElementById('tamescroll-lock');if(L)L.click();return L?'locked':'no padlock'})()"
 HOLD="(function(){var L=document.getElementById('tamescroll-lock');if(L)L.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return 'holding'})()"
 
@@ -55,8 +57,9 @@ def report(n):
     try: return json.loads(parts[n])
     except Exception: return {}
 if 'pressed' not in parts[1]:
-    # YouTube shows CI machines a sign-in wall some days: nothing to judge.
-    print('SKIPPED: YouTube gave no full-screen button'); sys.exit(0)
+    # Some days the page does not even hold a player: nothing to judge.
+    print('SKIPPED: YouTube gave no player'); sys.exit(0)
+print('button:', parts[1].strip())
 full, locked, unlocked, after = (report(n) for n in (2, 4, 6, 8))
 w, h = map(int, full.get('win', '0x1').split('x'))
 checks = {

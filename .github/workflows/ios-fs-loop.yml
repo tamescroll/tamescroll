@@ -123,6 +123,15 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           ../.github/scripts/ios-fullscreen-proof.sh "$DEVICE" app.tamescroll.client ../ios-proof
 
+      - name: Pictures in the log
+        if: always()
+        working-directory: .
+        run: |
+          for f in ios-proof/fs-*.png; do
+            sips -Z 640 -s format jpeg -s formatOptions 50 "$f" --out /tmp/x.jpg >/dev/null
+            echo "IMG $(basename "$f" .png) $(base64 -i /tmp/x.jpg | tr -d '\n')"
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
