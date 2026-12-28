@@ -22,7 +22,7 @@ concurrency:
 jobs:
   simulator:
     name: iOS simulator build
-    runs-on: macos-15
+    runs-on: macos-26
     permissions:
       contents: write
     timeout-minutes: 60
