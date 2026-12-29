@@ -598,7 +598,7 @@ mod preview_surface_tests {
         );
         // Scoped to the browse page: search has its own chip bar and this
         // surface has nothing to say about it.
-        assert!(sels[0].contains("ytm-browse "), "must stay scoped to browse");
+        assert!(sels[0].contains("ytm-browse:not("), "must stay scoped to browse");
     }
 }
 
