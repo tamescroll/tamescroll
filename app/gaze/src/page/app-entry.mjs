@@ -14,6 +14,7 @@ import { start as linkedinFeed } from './linkedin-feed.mjs';
 import { start as redditDiscovery } from './reddit-discovery.mjs';
 import { toNewReddit } from './old-reddit.mjs';
 import { startStatus } from './hidden-status.mjs';
+import { start as youtubePageKind } from './youtube-page-kind.mjs';
 
 const SCRIPTS = {
   'login-nags': loginNags,
@@ -26,6 +27,13 @@ const SCRIPTS = {
   'reddit-discovery': redditDiscovery,
   'old-reddit': toNewReddit,
 };
+
+// Not a switch: the rules scope on it, so it runs whatever cfg.run says.
+try {
+  youtubePageKind();
+} catch (e) {
+  // Without the mark the rules fall back to the page's own markup.
+}
 
 const cfg = globalThis.__TS_PAGE_CFG__ || {};
 try {

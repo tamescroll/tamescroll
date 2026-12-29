@@ -591,7 +591,7 @@ mod preview_surface_tests {
         assert_eq!(
             sels,
             vec![
-                "m.youtube.com##html:not([data-ts-page=\"feed\"]):not([data-ts-page=\"channel\"]):not([data-ts-page=\"other\"]) ytm-browse ytm-feed-filter-chip-bar-renderer"
+                "m.youtube.com##html:not([data-ts-page=\"feed\"]):not([data-ts-page=\"channel\"]):not([data-ts-page=\"other\"]) ytm-browse:not(:has(> yt-page-header-renderer)) ytm-feed-filter-chip-bar-renderer"
                     .to_string(),
             ],
             "only the measured mobile selector belongs here"
