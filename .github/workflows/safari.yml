@@ -24,7 +24,7 @@ on:
 jobs:
   build:
     if: github.event_name != 'push' || contains(github.event.head_commit.message, '[safari-testflight]')
-    runs-on: macos-15
+    runs-on: macos-26
     defaults:
       run:
         # Explicit bash means -eo pipefail, so a failed xcodebuild piped
@@ -81,7 +81,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && contains(github.event.head_commit.message, '[safari-testflight]'))
     needs: build
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     permissions:
       contents: read
