@@ -85,6 +85,7 @@ const clock = (n: number) =>
 export function kidsLine(): string {
   if (!status?.on) return "";
   const { rules, usedSecs, graceSecs, closed } = status;
+  if (!rules.sites.length) return "No sites here yet. Ask a parent to add one in Settings.";
   if (closed === "bed") return `It's bedtime. Sites open again at ${clock(rules.bed![1])}.`;
   if (closed === "time") return "That's all the time for today.";
   if (graceSecs > 0) return `${minutes(Math.ceil(graceSecs / 60))} extra left.`;
