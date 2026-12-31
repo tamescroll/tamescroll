@@ -2381,6 +2381,9 @@ class MainActivity : TauriActivity() {
           queueShieldRefresh()
           rollStatsDay()
           saveStats()
+          // THE MODELS LOAD WHILE THE PAGE DOWNLOADS. They used to start
+          // when the document asked for its port, after the network wait.
+          if (isYoutubeHost(request.url.host)) runOnUiThread { ensureNativeInfer() }
         }
         try {
           val url = request.url.toString()
@@ -2619,11 +2622,36 @@ class MainActivity : TauriActivity() {
     fun requestPort() {
       runOnUiThread {
         val view = webView ?: return@runOnUiThread
-        if (nativePortServed) return@runOnUiThread
+        // A second ask is refused once the page has spoken on its port.
+        // Until then the port may never have arrived: the bridge call can
+        // overtake the navigation's own commit, and the message then goes
+        // to the page being left (1 of 10 cold launches on the Redmi,
+        // 2026-12-26). The stash asks again and gets a new one.
+        if (nativePortServed && nativeInfer?.heard == true) return@runOnUiThread
         nativePortServed = true
         bindNativeInfer(view, view.url ?: "")
       }
     }
+
+    /** Is the engine already loaded with every thumbnail model? The
+     * document-start script asks before starting a WebGL worker that a
+     * warm engine would never use (lib.rs worker_prestart_script). */
+    @JavascriptInterface
+    fun imagesReady(): Boolean = nativeInfer?.imagesReady == true
+
+    /** Loading now, and it finished before on this install, so the GPU
+     * kernels are cached and it takes about a second. The first load
+     * after an install compiles for ~10s and answers false. */
+    @JavascriptInterface
+    fun imagesSoon(): Boolean = nativeInfer?.imagesSoon == true
+  }
+
+  /** UI thread only. */
+  private fun ensureNativeInfer(): NativeInfer? = try {
+    if (isDestroyed) null else nativeInfer ?: NativeInfer(this).also { nativeInfer = it }
+  } catch (e: Throwable) {
+    Log.w("TsNative", "native infer unavailable: " + e.message)
+    null
   }
 
   override fun onDestroy() {
@@ -2666,7 +2694,7 @@ class MainActivity : TauriActivity() {
         Log.w("TsNative", "WebView lacks a WebMessage feature; native inference off")
         return
       }
-      val engine = nativeInfer ?: NativeInfer(this).also { nativeInfer = it }
+      val engine = ensureNativeInfer() ?: return
       val ports = WebViewCompat.createWebMessageChannel(view)
       engine.bind(ports[0])
       WebViewCompat.postWebMessage(

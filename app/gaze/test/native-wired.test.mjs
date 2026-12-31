@@ -15,7 +15,7 @@ const RAW = readFileSync(new URL('../src/init-entry.js', import.meta.url), 'utf8
 const SRC = RAW.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 test('init-entry imports the native client and its dial as a live binding', () => {
-  assert.match(SRC, /import \{ createNativeClient, NATIVE_INFER \} from '\.\/native-client\.mjs';/);
+  assert.match(SRC, /import \{ createNativeClient, NATIVE_INFER, NATIVE_IMAGES \} from '\.\/native-client\.mjs';/);
 });
 
 test('the port is adopted from the stash or the event, and re-adopted on a re-bind', () => {

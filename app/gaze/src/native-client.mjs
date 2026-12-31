@@ -20,11 +20,16 @@
 // as a right one.
 import { encodeRequest, decodeReply, parseReady } from './native-frame.mjs';
 import { faceRowsFromOutputs, facesFromRows, genderReadsFromOutputs, squareBox } from './face-decode.mjs';
+import { nsfwFromScores } from './nsfw-rule.mjs';
 import { parsePersons, frameHasNoHumanShape, frameMaxKp, rejectedSlotBoxes, lastSlotDiag } from './person-gate.mjs';
 
 var MODEL_BLAZEFACE = 1;
 var MODEL_FACERES = 2;
 var MODEL_MOVENET = 3;
+// The NSFW classifier (nsfw.tflite, 2026-12-26). OPTIONAL: a build that
+// does not ship the asset simply never lists id 4 in its ready message,
+// and the thumbnail path stays on the worker (image-router.mjs).
+var MODEL_NSFW = 4;
 
 // Both BlazeFace and MoveNet take a 256x256 input on this device (Task 0a
 // REPORT.md); faceres takes 224x224. PERSON_LETTERBOX ships OFF
@@ -33,6 +38,7 @@ var MODEL_MOVENET = 3;
 var FACE_SIZE = 256;
 var PERSON_SIZE = 256;
 var GENDER_SIZE = 224;
+var NSFW_SIZE = 224;
 
 // One image should never take this long on a tensor runner that is
 // answering in tens of milliseconds (Task 1's GPU-REPORT.md); a request
@@ -64,6 +70,14 @@ export function setNativeInfer(v) { NATIVE_INFER = v; }
 // the reply is the ordinary empty-outputs ack and is not waited on.
 export var NATIVE_CPU_MASK = 0;
 export function setNativeCpuMask(v) { NATIVE_CPU_MASK = Math.max(0, Math.min(7, Math.round(v))); }
+// THUMBNAILS ON THE NATIVE ENGINE (2026-12-26, Android). The player has
+// run there since 1093 (old Redmi: 255ms a verdict against 922 on WebGL)
+// while every thumbnail still went through the WebGL worker, which also
+// reloads and recompiles its models on every page. 1 = a build whose
+// engine carries all three image models judges thumbnails there; 0 = the
+// worker, as before. Same models, same bars: not an exposure dial.
+export var NATIVE_IMAGES = 1;
+export function setNativeImages(v) { NATIVE_IMAGES = v > 0 ? 1 : 0; }
 export var CONFIG_MODEL_ID = 0;
 // NPU AUTO-TRY (owner, 2026-09-03: "let it auto detect if the phone has
 // NPU then it uses NPU and it mentions it somewhere"). NativeInfer.kt
@@ -136,6 +150,9 @@ export function createNativeClient(port, opts) {
     });
   }
 
+  // Told once, synchronously, so the thumbnail router can bring the
+  // worker back the moment this engine is gone.
+  var onDead = typeof o.onDead === 'function' ? o.onDead : null;
   function die(why) {
     clearTimeout(readyTimer);
     if (state.dead) return;
@@ -160,6 +177,13 @@ export function createNativeClient(port, opts) {
       readyReject(new Error('native ' + why));
     } catch (e) {
       /* already settled */
+    }
+    if (onDead) {
+      try {
+        onDead(why);
+      } catch (e) {
+        /* a listener that throws must not stop the teardown */
+      }
     }
   }
 
@@ -331,6 +355,31 @@ export function createNativeClient(port, opts) {
     c.height = size;
     return c;
   }
+  // SOFTWARE CANVASES FOR THUMBNAILS (`soft`). A thumbnail's bitmap is
+  // already in main memory, so drawing it to a GPU canvas and reading it
+  // back is an upload plus a synchronous readback the page's thread waits
+  // for. A willReadFrequently canvas keeps the whole trip on the CPU. The
+  // player's frames live on the GPU, so its canvases stay as they were.
+  var soft256 = null;
+  var soft224 = null;
+  function softCanvasFor(size) {
+    var c = size === FACE_SIZE ? soft256 : soft224;
+    if (!c) {
+      c = makeCanvas(size);
+      try {
+        // Fixes the canvas's mode: later getContext calls return this one.
+        c.getContext('2d', { willReadFrequently: true });
+      } catch (e) {
+        /* an engine without the option just gets a plain canvas */
+      }
+      if (size === FACE_SIZE) soft256 = c;
+      else soft224 = c;
+    }
+    return c;
+  }
+  // Time this client's drawing took on the thread it runs on. The image
+  // drain charges it to the page's scroll budget.
+  var drawTotal = 0;
   function canvasFor(size) {
     if (size === GENDER_SIZE) {
       if (!canvas224) canvas224 = makeCanvas(GENDER_SIZE);
@@ -382,8 +431,9 @@ export function createNativeClient(port, opts) {
     );
   }
 
-  function drawTo(size, bitmap) {
-    var canvas = canvasFor(size);
+  function drawTo(size, bitmap, soft) {
+    var t0 = nowMs();
+    var canvas = soft ? softCanvasFor(size) : canvasFor(size);
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, size, size);
     ctx.imageSmoothingEnabled = true;
@@ -393,7 +443,9 @@ export function createNativeClient(port, opts) {
     var kx = sw / size;
     var ky = sh / size;
     drawClipped(ctx, bitmap, -(kx - 1) / 2, -(ky - 1) / 2, sw, sh, 0, 0, size, size);
-    return ctx.getImageData(0, 0, size, size).data;
+    var px = ctx.getImageData(0, 0, size, size).data;
+    drawTotal += nowMs() - t0;
+    return px;
   }
 
   // A single face crop, aspect-preserving-squared (squareBox) then drawn
@@ -401,8 +453,9 @@ export function createNativeClient(port, opts) {
   // extrapolation is zero, and canvas drawImage's source rect clips
   // (rather than throwing) when it runs off the bitmap, so a black fill
   // is the closest equivalent for the part that clips away.
-  function drawSquareCrop(bitmap, sq) {
-    var canvas = canvasFor(GENDER_SIZE);
+  function drawSquareCrop(bitmap, sq, soft) {
+    var t0 = nowMs();
+    var canvas = soft ? softCanvasFor(GENDER_SIZE) : canvasFor(GENDER_SIZE);
     var ctx = canvas.getContext('2d');
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, GENDER_SIZE, GENDER_SIZE);
@@ -415,7 +468,9 @@ export function createNativeClient(port, opts) {
     if (sWidth > 0 && sHeight > 0) {
       drawClipped(ctx, bitmap, sx, sy, sWidth, sHeight, 0, 0, GENDER_SIZE, GENDER_SIZE);
     }
-    return ctx.getImageData(0, 0, GENDER_SIZE, GENDER_SIZE).data;
+    var px = ctx.getImageData(0, 0, GENDER_SIZE, GENDER_SIZE).data;
+    drawTotal += nowMs() - t0;
+    return px;
   }
 
   // faceres' 3 outputs (gender [N,1], age [N,100], descriptor [N,1024])
@@ -515,12 +570,12 @@ export function createNativeClient(port, opts) {
   // Faces in a person crop, KEEPING the source bitmap alive under a cid
   // so cropGender can re-crop it at 224 per face without a re-upload
   // from the caller.
-  function cropFaces(pix) {
+  function cropFaces(pix, soft) {
     sweepCrops();
     var t0 = nowMs();
     var rgba;
     try {
-      rgba = drawTo(FACE_SIZE, pix);
+      rgba = drawTo(FACE_SIZE, pix, soft);
     } catch (e) {
       try {
         pix.close();
@@ -533,7 +588,7 @@ export function createNativeClient(port, opts) {
       function (reply) {
         var faces = facesFromRows(faceRowsFromOutputs(reply.outputs));
         var cid = nextCrop++;
-        crops.set(cid, { bitmap: pix, at: nowMs() });
+        crops.set(cid, { bitmap: pix, at: nowMs(), soft: !!soft });
         return { cid: cid, faces: faces, ms: Math.round(nowMs() - t0) };
       },
       function (err) {
@@ -554,7 +609,7 @@ export function createNativeClient(port, opts) {
     c.at = nowMs();
     var reqs = boxes.map(function (b) {
       var sq = squareBox(b, c.bitmap.width, c.bitmap.height);
-      var rgba = drawSquareCrop(c.bitmap, sq);
+      var rgba = drawSquareCrop(c.bitmap, sq, c.soft);
       return send(MODEL_FACERES, GENDER_SIZE, GENDER_SIZE, rgba);
     });
     return Promise.all(reqs).then(function (replies) {
@@ -603,6 +658,31 @@ export function createNativeClient(port, opts) {
       });
   }
 
+  function hasNsfw() {
+    var ms = state.models || [];
+    for (var i = 0; i < ms.length; i++) if (ms[i] && ms[i].id === MODEL_NSFW) return true;
+    return false;
+  }
+
+  // Whole-image NSFW answer for a bitmap cropFaces is still holding: the
+  // same squash to 224 and the same rule (nsfw-rule.mjs) as
+  // detector.isNsfw, with no second copy of the picture. A reply that is
+  // not five sane scores is an error, never a "clean".
+  function cropNsfw(cid) {
+    var c = crops.get(cid);
+    if (!c) return Promise.reject(new Error('native crop expired'));
+    c.at = nowMs();
+    var rgba;
+    try {
+      rgba = drawTo(NSFW_SIZE, c.bitmap, c.soft);
+    } catch (e) {
+      return Promise.reject(e);
+    }
+    return send(MODEL_NSFW, NSFW_SIZE, NSFW_SIZE, rgba).then(function (reply) {
+      return nsfwFromScores(reply.outputs[0]);
+    });
+  }
+
   function terminate() {
     die('terminated');
     try {
@@ -638,6 +718,11 @@ export function createNativeClient(port, opts) {
     // ever posting native-ready, so this is just "alive and answered".
     genderReady: function () {
       return !state.dead && !!state.backend;
+    },
+    hasNsfw: hasNsfw,
+    cropNsfw: cropNsfw,
+    drawMs: function () {
+      return drawTotal;
     },
     preloadPerson: preloadPerson,
     videoFrame: videoFrame,
