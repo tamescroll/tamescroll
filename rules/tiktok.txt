@@ -103,6 +103,23 @@ tiktok.com##[data-e2e="feed-navigation-prev"]
 
 
 ! ============================================================
+! "YOU MAY LIKE" BESIDE AN OPENED VIDEO
+! ============================================================
+
+!surface: related You may like videos
+
+! [live] 2026-12-31, desktop, signed in: a video opened by its own link
+! has a side panel with two tabs, Comments and "You may like", and opens
+! on the second: an endless grid of recommended videos.
+! test: on any /@user/video/<id> page, loaded directly -> no suggested
+!   videos beside it; the Comments tab still opens the comments
+tiktok.com##[data-e2e="video-detail-related-video"]
+! Its tab button. It has no name of its own, only second place in the
+! row, so this needs a real tab there and leaves the first tab alone.
+tiktok.com##[data-e2e="video-detail-anchoring-panel"] [class*="tabbar__item-container"] > div:nth-child(2):has(button[data-testid="tux-web-tab-bar"])
+
+
+! ============================================================
 ! SUGGESTED ACCOUNTS
 ! ============================================================
 
