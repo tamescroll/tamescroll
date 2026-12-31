@@ -13,6 +13,7 @@ import { start as instagramAi } from './instagram-ai.mjs';
 import { start as linkedinFeed } from './linkedin-feed.mjs';
 import { start as redditDiscovery } from './reddit-discovery.mjs';
 import { toNewReddit } from './old-reddit.mjs';
+import { start as youtubeShortsChip } from './youtube-shorts-chip.mjs';
 import { startStatus } from './hidden-status.mjs';
 import { start as youtubePageKind } from './youtube-page-kind.mjs';
 
@@ -26,6 +27,7 @@ const SCRIPTS = {
   'linkedin-feed': linkedinFeed,
   'reddit-discovery': redditDiscovery,
   'old-reddit': toNewReddit,
+  'youtube-shorts-chip': youtubeShortsChip,
 };
 
 // Not a switch: the rules scope on it, so it runs whatever cfg.run says.

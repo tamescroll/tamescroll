@@ -538,6 +538,15 @@
   function onFullscreen() {
     place(veil);
     place(btn);
+    // In an iPhone's full screen YouTube keeps Like, Dislike, Share and
+    // Save along the bottom left, so the padlock goes to the middle of the
+    // left edge, clear of the camera cut-out. Elsewhere it keeps its place
+    // beside the home pill.
+    if (btn) {
+      var side = window.__TS_FS__ && fullscreen();
+      btn.style.left = side ? "calc(12px + env(safe-area-inset-left, 0px))" : "52px";
+      btn.style.bottom = side ? "calc(50% - 17px)" : "14px";
+    }
   }
 
   function boot() {

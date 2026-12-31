@@ -552,6 +552,11 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     if platform_id == "reddit" && !has("discovery") {
         out.push(("reddit-discovery", "reddit-discovery"));
     }
+    // Desktop search's "Shorts" filter chip (the iPad's YouTube); the
+    // phone site has none, so only www runs it.
+    if platform_id == "youtube" && host.eq_ignore_ascii_case("www.youtube.com") && !has("shorts") {
+        out.push(("youtube-shorts-chip", "youtube-shorts-chip"));
+    }
     // Instagram's reels feed and algorithmic home (instagram-nav.mjs): the
     // same doors YouTube's shorts redirect has, each on its own switch.
     if platform_id == "instagram" && !has("reels") {
@@ -2452,14 +2457,26 @@ fn android_init_script(mode: &str) -> String {
         + &universal_injection_script()
 }
 
+/// iPhone's full screen (ios-fullscreen.js): the script checks the host
+/// itself, so it can run at document start on every page. Android's web
+/// view has a real Fullscreen API and never gets this.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+fn ios_fullscreen_script() -> &'static str {
+    include_str!("../ios-fullscreen.js")
+}
+
 /// The plugin carrying `universal_injection_script` into every webview.
 /// Android-only: on desktop each platform window gets its own richer
 /// script (vendor cosmetics, scriptlets, mode and shown prefs) and this
 /// would only double up.
 #[cfg(mobile)]
 fn injection_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    #[allow(unused_mut)]
+    let mut start = android_init_script(gaze_state());
+    #[cfg(target_os = "ios")]
+    start.push_str(ios_fullscreen_script());
     tauri::plugin::Builder::new("ts-inject")
-        .js_init_script(android_init_script(gaze_state()))
+        .js_init_script(start)
         // Gaze rides page-load events because the mode is runtime state:
         // eval at Started so blur-first holds (the document exists but
         // nothing has painted), again at Finished as the fallback when
@@ -2592,6 +2609,9 @@ fn ios_ci_open(app: tauri::AppHandle) {
     // would, `--ts-page=<url>` opens that page of the platform instead of
     // its home, and `--ts-probe=<seconds>` writes the gaze bundle's own
     // report to Caches/gaze-status.txt that long after opening.
+    // `--ts-eval=<seconds>:<js>` (repeatable, in time order) runs a line in
+    // the page that long after opening and writes its answer to
+    // Caches/eval-<n>.txt. `--ts-shown=<ids>` turns those settings on.
     let gaze = arg("--ts-gaze=");
     let gender = arg("--ts-gender=");
     let Some(id) = arg("--ts-open=") else {
@@ -2599,6 +2619,13 @@ fn ios_ci_open(app: tauri::AppHandle) {
     };
     let page = arg("--ts-page=");
     let probe = arg("--ts-probe=").and_then(|s| s.parse::<u64>().ok());
+    let shown = arg("--ts-shown=");
+    let evals: Vec<(u64, String)> = std::env::args()
+        .filter_map(|a| {
+            let (at, js) = a.strip_prefix("--ts-eval=")?.split_once(':')?;
+            Some((at.parse().ok()?, js.to_string()))
+        })
+        .collect();
     std::thread::spawn(move || {
         // Let the launcher finish loading first, as a person would.
         std::thread::sleep(std::time::Duration::from_secs(4));
@@ -2614,6 +2641,10 @@ fn ios_ci_open(app: tauri::AppHandle) {
         if let Some(g) = &gender {
             set_user_gender_state(g);
         }
+        if let Some(ids) = &shown {
+            // The opened platform's own list, which outranks the map.
+            set_shown_state(ids.split(',').map(String::from).collect());
+        }
         let target = page.as_deref().unwrap_or(platform.url);
         set_shown_platform(platform.id);
         set_ios_page_script(&app, target);
@@ -2621,6 +2652,15 @@ fn ios_ci_open(app: tauri::AppHandle) {
             return;
         };
         let _ = main.navigate(url);
+        if let Ok(dir) = app.path().app_cache_dir() {
+            let opened = std::time::Instant::now();
+            for (n, (at, js)) in evals.into_iter().enumerate() {
+                let due = std::time::Duration::from_secs(at);
+                std::thread::sleep(due.saturating_sub(opened.elapsed()));
+                let out = dir.join(format!("eval-{n}.txt")).to_string_lossy().into_owned();
+                let _ = tauri_plugin_ts_webkit::eval_to_file(&app, js, out);
+            }
+        }
         let (Some(secs), Ok(dir)) = (probe, app.path().app_cache_dir()) else { return };
         std::thread::sleep(std::time::Duration::from_secs(secs));
         let js = "JSON.stringify({bundle: !!window.__TS_GAZE_BUNDLE__, mode: window.__TS_GAZE_MODE, \
@@ -3495,6 +3535,12 @@ mod tests {
         assert_eq!(page_script_ids("reddit", "old.reddit.com", &["discovery".into()], &none), vec!["old-reddit"]);
         let killed = parse_kill(r#"{"disabledScripts":["reddit-discovery"]}"#);
         assert!(page_script_ids("reddit", "www.reddit.com", &[], &killed).is_empty());
+        // YouTube search's Shorts chip: desktop site only, off when Shorts
+        // are brought back or killed.
+        assert_eq!(page_script_ids("youtube", "www.youtube.com", &[], &none), vec!["youtube-shorts-chip"]);
+        assert!(page_script_ids("youtube", "www.youtube.com", &["shorts".into()], &none).is_empty());
+        let chip_killed = parse_kill(r#"{"disabledScripts":["youtube-shorts-chip"]}"#);
+        assert!(page_script_ids("youtube", "www.youtube.com", &[], &chip_killed).is_empty());
         // Nothing unconfirmed on mobile web runs or is offered: sign-in
         // pop-ups, LinkedIn's feed.
         // Instagram's reels and following doors (instagram-nav.mjs) run by
