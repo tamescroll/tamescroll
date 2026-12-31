@@ -145,6 +145,21 @@ reddit.com##in-feed-community-recommendations
 reddit.com##in-feed-community-recommendations + hr
 reddit.com##faceplate-tracker[noun="discovery_unit"]
 
+! The "Suggested videos" panel that covers a video when it ends, with
+! two posts from other communities. It is a light-DOM child of the
+! player, slotted into the player's open shadow root (shreddit-media-ui
+! > slot[name="recommendation-overlay"]), so a plain rule reaches it.
+! Its faceplate-partial loads /svc/shreddit/recommended-media-overlay/.
+! [live] desktop and mobile post_detail, 2026-12-25 (owner's
+! screenshot; panel markup read from Reddit's own partial response,
+! rule applied in the page and the panel vanished). The -2 copy is a
+! guard in case the player is renamed back.
+! test: on a /comments/ page with a native video, let it end ->
+!   document.querySelector('shreddit-player > [slot="recommendation-overlay"]')
+!   is display:none
+reddit.com##shreddit-player > [slot="recommendation-overlay"]
+reddit.com##shreddit-player-2 > [slot="recommendation-overlay"]
+
 
 ! ============================================================
 ! NSFW -- never shown, anywhere on the site
