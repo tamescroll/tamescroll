@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import * as kids from "./kids";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
@@ -23,6 +24,7 @@ const views = {
   onboard: document.querySelector<HTMLElement>("#view-onboard")!,
   links: document.querySelector<HTMLElement>("#view-links")!,
   library: document.querySelector<HTMLElement>("#view-library")!,
+  kids: document.querySelector<HTMLElement>("#view-kids")!,
 };
 
 // Set by the update section: raises the update prompt once the
@@ -37,7 +39,11 @@ function showView(name: keyof typeof views) {
   });
   menuSheet.hidden = true;
   window.scrollTo(0, 0);
-  if (name === "launcher") onLauncherShown();
+  if (name === "launcher") {
+    onLauncherShown();
+    // Back home, a parent's turn is over; the time left is asked afresh.
+    if (kids.kidsOn()) void kids.lockKids().then(kids.refreshKids).then(renderGreeting);
+  }
 }
 
 const tiles = document.querySelector<HTMLElement>("#tiles")!;
@@ -1322,6 +1328,7 @@ async function open(platform: Platform, url?: string, tile?: HTMLElement) {
       tile?.classList.remove("opening");
     }
   } catch (error) {
+    if (refusedByKids(error, url || platform.url)) return;
     status.textContent = `Could not open ${platform.name}: ${String(error)}`;
     tile?.classList.remove("opening");
   }
@@ -1371,6 +1378,16 @@ openLinkForm.addEventListener("submit", (e) => {
   void openAddress(raw);
 });
 
+/** Rust answers "kids:<why>" for a page Kids mode does not allow. */
+function refusedByKids(error: unknown, page: string): boolean {
+  const why = /^kids:(site|time|bed)$/.exec(String(error));
+  if (!why) return false;
+  status.textContent = "";
+  handoff.hidden = true;
+  void kids.refreshKids().then(() => kids.showBlocked(why[1] as kids.Reason, page));
+  return true;
+}
+
 async function openAddress(raw: string) {
   status.textContent = "Opening…";
   await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -1384,6 +1401,7 @@ async function openAddress(raw: string) {
     });
     if (!isAndroid) status.textContent = restingStatus;
   } catch (error) {
+    if (refusedByKids(error, raw)) return;
     status.textContent = `Could not open that: ${String(error)}`;
   }
 }
@@ -1576,9 +1594,23 @@ function holdToSettings(el: HTMLElement, url: string) {
   el.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
+/** A bare host as a page to open: a tamed site's own address, the
+ *  favourite kept for it, or the host itself. */
+function pageForHost(h: string): { u: string; t: string } {
+  const platform = allPlatforms.find((p) => p.ready && bareHost(hostOf(p.url)) === h);
+  if (platform) return { u: platform.url, t: platform.name };
+  const kept = readLibrary().bookmarks.find((b) => b.pin && bareHost(hostOf(b.u)) === h);
+  if (kept) return { u: `${new URL(kept.u).origin}/`, t: siteFromInput(h)?.name ?? h };
+  return { u: `https://${h}/`, t: siteFromInput(h)?.name ?? h };
+}
+
 function renderTiles(platforms: Platform[], chosen: string[]) {
   seedFavourites(platforms, chosen);
   tiles.textContent = "";
+  if (kids.kidsOn()) {
+    kids.kidsSites().forEach((h) => tiles.append(favTile({ ...pageForHost(h), at: 0, pin: true })));
+    return;
+  }
   readLibrary()
     .bookmarks.filter((b) => b.pin)
     .forEach((b) => tiles.append(favTile(b)));
@@ -1647,7 +1679,7 @@ function renderJumpBack() {
   const visits = recentVisits(readLibrary().history, 3);
   jumpList.textContent = "";
   visits.forEach((v) => jumpList.append(libRow(v, [], () => openSaved(v.u))));
-  jump.hidden = visits.length === 0;
+  jump.hidden = visits.length === 0 || kids.kidsOn();
 }
 
 // ---------- the bookmarks and history screen (#73, mockup 8) ----------
@@ -1779,6 +1811,7 @@ function renderHistory() {
 }
 
 function openLibrary(tab: LibTab, returnTo: () => void) {
+  if (!kids.kidsGate(() => openLibrary(tab, returnTo), returnTo)) return;
   libraryReturn = returnTo;
   historySearch.value = "";
   showView("library");
@@ -1828,6 +1861,10 @@ document.querySelector<HTMLButtonElement>("#library-back")!.addEventListener("cl
 // 2026-12-22: "it should open the previous page"). Only home is left
 // unclaimed, so Back there leaves the app as before.
 (window as unknown as { __tsBack?: () => boolean }).__tsBack = () => {
+  if (!views.kids.hidden) {
+    kids.kidsBack();
+    return true;
+  }
   if (!menuSheet.hidden) {
     menuSheet.hidden = true;
     return true;
@@ -2169,6 +2206,7 @@ function renderPinStep() {
 }
 
 function openLinksView(returnTo: () => void) {
+  if (!kids.kidsGate(() => openLinksView(returnTo), returnTo)) return;
   linksReturn = returnTo;
   renderLinksView();
   showView("links");
@@ -2281,7 +2319,7 @@ applyText(localStorage.getItem(TEXT_KEY) === "large" ? "large" : "normal", false
 
 // ---------- settings view ----------
 
-const PANES: readonly Pane[] = ["bringback", "blur", "look", "about"];
+const PANES: readonly Pane[] = ["bringback", "blur", "look", "kids", "about"];
 
 function showPane(name: (typeof PANES)[number]) {
   PANES.forEach((p) => {
@@ -2290,6 +2328,7 @@ function showPane(name: (typeof PANES)[number]) {
   document.querySelectorAll<HTMLButtonElement>(".nav-item").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.pane === name);
   });
+  if (name === "kids") void kids.refreshKids().then(kids.paintKidsPane);
   // The pane is on screen now, so its own controls can be measured too.
   placeAllThumbs();
   window.scrollTo({ top: 0 });
@@ -2301,12 +2340,16 @@ document.querySelectorAll<HTMLButtonElement>(".nav-item").forEach((btn) => {
 
 // Where Settings' back arrow and the phone's Back go: home, or the site
 // whose menu opened it (#114).
-const toLauncher = () => showView("launcher");
+const toLauncher = () => {
+  showView("launcher");
+  refreshAll();
+};
 let settingsReturn: () => void = toLauncher;
 
 // Settings opens from the menu (#73); the new tab page has no gear of
 // its own, as in the mockup.
 function openSettings(returnTo: () => void = toLauncher) {
+  if (!kids.kidsGate(() => openSettings(returnTo), returnTo)) return;
   settingsReturn = returnTo;
   siteHere.textContent = "";
   showView("settings");
@@ -2822,7 +2865,7 @@ function renderObIcon() {
 // Three things home has, pointed at on the real screen. Tap Next, or
 // anywhere on the dimmed page, to move on.
 
-type Pane = "bringback" | "blur" | "look" | "about";
+type Pane = "bringback" | "blur" | "look" | "kids" | "about";
 type Tip = {
   dock?: "bottom";
   empty?: { when: string; text: string }; el: string; title: string; text: string; icon: string; go?: "home" | "menu" | "settings"; pane?: Pane; demo?: boolean };
@@ -3195,6 +3238,9 @@ function renderGreeting() {
   const h = new Date().getHours();
   document.querySelector<HTMLElement>("#greet")!.textContent =
     h < 5 ? "Good night." : h < 12 ? "Good morning." : h < 17 ? "Good afternoon." : "Good evening.";
+  const line = document.querySelector<HTMLElement>("#kids-line")!;
+  line.textContent = kids.kidsLine();
+  line.hidden = !line.textContent;
 }
 
 function refreshAll() {
@@ -3249,6 +3295,7 @@ function platformForPage(page: string): Platform | undefined {
 }
 
 async function openSiteSettings(page: string, returnTo: () => void = toLauncher) {
+  if (!kids.kidsGate(() => void openSiteSettings(page, returnTo), returnTo)) return;
   settingsReturn = returnTo;
   showView("settings");
   showPane("bringback");
@@ -3334,6 +3381,23 @@ function pendingRequest(): { id: string; url: string } | null {
 
 const handoff = document.querySelector<HTMLElement>("#handoff")!;
 
+// ---------- Kids mode (#130): kids.ts draws it, kids.rs decides ----------
+kids.setupKids({
+  show: () => showView("kids"),
+  home: toLauncher,
+  settings: () => {
+    openSettings(settingsReturn);
+    showPane("kids");
+  },
+  openPage: (url) => {
+    toLauncher();
+    openSaved(url);
+  },
+  favourites: () => readLibrary().bookmarks.filter((b) => b.pin).map((b) => bareHost(hostOf(b.u))),
+  siteName: (h) => pageForHost(h).t,
+  hostFrom: (text) => siteFromInput(text)?.host ?? null,
+});
+
 // THE LAUNCHER PAINTS FROM THE LAST RUN, THEN CATCHES UP (his 2026-10-22:
 // "instead of that loading, if we could have already preloaded the
 // screen ... that would make it feel more instantaneous"). The tiles used
@@ -3369,7 +3433,8 @@ async function start() {
   // Only the plain launch paints early: a link or shortcut keeps its
   // handoff line, and a first run goes to onboarding, which needs the
   // real list.
-  const cached = pending ? null : readCachedPlatforms();
+  // Kids mode waits for Rust instead: the full home must not flash by.
+  const cached = pending || kids.kidsLikelyOn() ? null : readCachedPlatforms();
   const chosenAtStart = readChosen();
   if (cached && chosenAtStart !== null) {
     allPlatforms = cached;
@@ -3379,6 +3444,9 @@ async function start() {
 
   try {
     allPlatforms = await invokeStartup<Platform[]>("platforms");
+    // A page load is never a parent's: the PIN is asked for again.
+    await kids.lockKids();
+    await kids.refreshKids();
     try {
       localStorage.setItem(PLATFORMS_CACHE_KEY, JSON.stringify(allPlatforms));
     } catch {
@@ -3405,9 +3473,16 @@ async function start() {
     } else {
       showView("launcher");
       refreshAll();
-      if (bar) {
+      const refused = new URLSearchParams(location.search);
+      if (kids.kidsOn() && refused.get("kids")) {
+        // A page inside a site was refused (MainActivity, lib.rs).
         history.replaceState(null, "", location.pathname);
-        if (bar.kind === "search") {
+        kids.showBlocked(refused.get("kids") as kids.Reason, refused.get("page") ?? "");
+      } else if (bar) {
+        history.replaceState(null, "", location.pathname);
+        if (bar.kind === "search" && kids.kidsOn()) {
+          // Kids mode has no address box: its home is the answer.
+        } else if (bar.kind === "search") {
           openLinkInput.value = bar.page;
           openLinkInput.focus();
           openLinkInput.select();

@@ -115,6 +115,7 @@ class MainActivity : TauriActivity() {
     private const val LIBRARY_PREFS = "tamescroll.library"
     private const val HISTORY_MAX = 500
     private const val KEEP_HISTORY = "keep_history"
+    private const val KIDS_TICK_MS = 5_000L
     private const val STATS_PREFS = "tamescroll.stats"
     private const val LOOK_PREFS = "tamescroll.look"
     private const val SETTINGS_PREFS = "tamescroll.settings"
@@ -1225,6 +1226,63 @@ class MainActivity : TauriActivity() {
   /// worker but allows a SAME-ORIGIN script url, and nothing serves such
   /// a url but us.
   private external fun nativeSyntheticResource(url: String): ByteArray?
+
+  // ---- Kids mode (#130). The rules, the PIN and the clock's count live in
+  // Rust (kids.rs); this asks about every main-frame page and says how
+  // long a page has been on screen. "" means the page may stay; anything
+  // else is the launcher query that explains why not.
+  private external fun nativeKids(url: String, secs: Int): String
+
+  private fun kidsAnswer(url: String, secs: Int = 0): String =
+    try { nativeKids(url, secs) } catch (e: Throwable) {
+      Log.w("tamescroll", "kids check failed: " + e.message)
+      ""
+    }
+
+  /** Leaves a page Kids mode does not allow. True when it did. */
+  private fun kidsLeave(url: String, secs: Int = 0): Boolean {
+    val why = kidsAnswer(url, secs)
+    if (why.isEmpty()) return false
+    webView.post {
+      if (fullscreenView != null) exitFullscreen()
+      pageLocked = false
+      webView.stopLoading()
+      webView.loadUrl("http://tauri.localhost/$why")
+    }
+    return true
+  }
+
+  private val kidsClock = android.os.Handler(android.os.Looper.getMainLooper())
+  private var kidsSince = 0L
+  private val kidsTick = object : Runnable {
+    override fun run() {
+      kidsCount()
+      kidsClock.postDelayed(this, KIDS_TICK_MS)
+    }
+  }
+
+  private fun kidsCount() {
+    val now = android.os.SystemClock.elapsedRealtime()
+    val secs = ((now - kidsSince) / 1000).toInt()
+    if (secs <= 0 || !this::webView.isInitialized) return
+    kidsSince += secs * 1000L
+    kidsLeave(webView.url ?: return, secs)
+  }
+
+  // Visible, not focused: a site beside another app in split screen is
+  // still being watched.
+  override fun onStart() {
+    super.onStart()
+    kidsSince = android.os.SystemClock.elapsedRealtime()
+    kidsClock.removeCallbacks(kidsTick)
+    kidsClock.postDelayed(kidsTick, KIDS_TICK_MS)
+  }
+
+  override fun onStop() {
+    kidsClock.removeCallbacks(kidsTick)
+    kidsCount()
+    super.onStop()
+  }
 
   /// Every synthetic url gets its OWN cache entry. A single slot was a
   /// real bug: the first `/__tamescroll/` request (the bundle) filled it
@@ -2381,6 +2439,9 @@ class MainActivity : TauriActivity() {
           queueShieldRefresh()
           rollStatsDay()
           saveStats()
+          // Before a byte of a page Kids mode does not allow is asked
+          // for. Redirects skip this door; onPageStarted catches those.
+          if (kidsLeave(request.url.toString())) return blockedResponse()
         }
         try {
           val url = request.url.toString()
@@ -2423,6 +2484,7 @@ class MainActivity : TauriActivity() {
         wry.shouldOverrideUrlLoading(view, request)
 
       override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+        kidsLeave(url)
         pageUrlForBlocking = url
         updateBrowserBar(url)
         // Desktop site never reaches a site we tame (see the menu).
