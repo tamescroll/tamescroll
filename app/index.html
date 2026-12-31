@@ -44,6 +44,7 @@
              the question, the search right under it, the sites, then what
              was kept out of sight. -->
         <p class="greet" id="greet"></p>
+        <p class="kids-line" id="kids-line" hidden></p>
         <h1 class="home-q">What are you here for?</h1>
         <form class="open-link" id="open-link" autocomplete="off" role="search">
           <svg class="open-link-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
@@ -210,6 +211,7 @@
             <button type="button" class="nav-item seg-opt" data-pane="bringback">Sites</button>
             <button type="button" class="nav-item seg-opt" data-pane="blur">Blur</button>
             <button type="button" class="nav-item seg-opt" data-pane="look">Look</button>
+            <button type="button" class="nav-item seg-opt" data-pane="kids" hidden>Kids</button>
             <button type="button" class="nav-item seg-opt" data-pane="about">About</button>
           </nav>
         </div>
@@ -323,6 +325,55 @@
               <p class="group-foot">Changes tamescroll's own screens. For sites, use your phone's font size.</p>
             </section>
 
+            <!-- Kids mode (#130), phones only. src/kids.ts paints it. -->
+            <section class="pane" id="pane-kids" hidden>
+              <p class="pane-intro">Hand over the phone with only the sites you approve, for as long as you say.</p>
+              <section class="group">
+                <label class="row" id="kids-switch-row">
+                  <span class="grow"><span class="row-title">Kids mode</span><span class="row-sub">Your PIN is needed to change anything while it is on.</span></span>
+                  <button type="button" class="switch" id="kids-switch" role="switch" aria-checked="false" aria-label="Kids mode"></button>
+                </label>
+              </section>
+              <p class="group-foot kids-note" id="kids-note" role="status"></p>
+              <div id="kids-rules" hidden>
+                <p class="group-head">Sites they can open</p>
+                <section class="group">
+                  <div id="kids-sites"></div>
+                  <p class="row-sub kids-none" id="kids-none">No sites yet, so nothing opens. Add the first one.</p>
+                  <form class="term-form kids-add" id="kids-add" autocomplete="off">
+                    <input id="kids-add-input" type="text" inputmode="url" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="wikipedia.org" aria-label="Add a site" />
+                    <button type="submit" class="btn-solid small">Add</button>
+                  </form>
+                </section>
+                <p class="group-foot">On a video or social site they can reach everything that site shows them. Approve the ones you would let them use alone.</p>
+                <p class="group-head">Time</p>
+                <section class="group">
+                  <label class="row" id="kids-limit-toggle">
+                    <span class="grow"><span class="row-title">Daily limit</span><span class="row-sub" id="kids-used"></span></span>
+                    <button type="button" class="switch" id="kids-limit-switch" role="switch" aria-checked="false" aria-label="Daily limit"></button>
+                  </label>
+                  <div class="row" id="kids-limit-row" hidden>
+                    <span class="grow row-title" id="kids-limit" aria-live="polite"></span>
+                    <button type="button" class="btn-ghost small kids-step" id="kids-less" aria-label="15 minutes less">&minus;</button>
+                    <button type="button" class="btn-ghost small kids-step" id="kids-more" aria-label="15 minutes more">+</button>
+                  </div>
+                  <label class="row" id="kids-bed-toggle">
+                    <span class="grow"><span class="row-title">Bedtime</span><span class="row-sub">No sites open between these times.</span></span>
+                    <button type="button" class="switch" id="kids-bed-switch" role="switch" aria-checked="false" aria-label="Bedtime"></button>
+                  </label>
+                  <div class="row kids-bed" id="kids-bed-row" hidden>
+                    <label>From <input type="time" id="kids-bed-from" /></label>
+                    <label>Until <input type="time" id="kids-bed-to" /></label>
+                  </div>
+                </section>
+                <p class="group-head">PIN</p>
+                <section class="group">
+                  <button type="button" class="row row-btn" id="kids-new-pin"><span class="grow"><span class="row-title">Change the PIN</span><span class="row-sub">Forgotten it? Reinstalling the app clears Kids mode.</span></span></button>
+                </section>
+                <p class="group-foot">Kids mode covers tamescroll only, not other apps or browsers on the phone. To keep a child inside tamescroll, use your phone's screen pinning (Android) or Guided Access (iPhone). Reinstalling the app or changing the phone's date gets around these limits.</p>
+              </div>
+            </section>
+
             <!-- About, redone 2026-11-21 (his pick): the black tile, the
                  version with its update state, three plain promises, then
                  Help and Legal. -->
@@ -416,6 +467,32 @@
            home ON home, with three tips over the real screen instead of
            a quiz on a drawing. Android and iPhone share every step but
            the icon one, whose steps differ. -->
+      <!-- Kids mode: the parent's keypad, and what a child sees instead of
+           a page that is not allowed. Its own digits, so the phone's
+           keyboard never remembers the PIN. -->
+      <section id="view-kids" hidden>
+        <div id="kids-pin" hidden>
+          <h1 class="display" id="kids-pin-title"></h1>
+          <p class="lede" id="kids-pin-text" role="status"></p>
+          <div class="kids-dots" id="kids-dots" role="img" aria-label="0 of 4 digits entered"><i></i><i></i><i></i><i></i></div>
+          <div class="kids-keys" id="kids-keys">
+            <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+            <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+            <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+            <span></span><button type="button" data-key="0">0</button><button type="button" class="quiet" data-key="del" aria-label="Delete the last digit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11v12H9l-5-6zM12.5 10l4 4M16.5 10l-4 4"/></svg></button>
+          </div>
+          <button type="button" class="link-btn center" id="kids-cancel">Cancel</button>
+        </div>
+        <div id="kids-blocked" hidden>
+          <h1 class="display" id="kids-blocked-title"></h1>
+          <p class="lede" id="kids-blocked-text"></p>
+          <div class="actions col">
+            <button type="button" class="btn-solid" id="kids-home">Back to my sites</button>
+            <button type="button" class="btn-ghost" id="kids-allow"></button>
+          </div>
+        </div>
+      </section>
+
       <section id="view-onboard" hidden>
         <header class="bar ob-bar">
           <button type="button" id="ob-back" class="link-btn" hidden>&#8249; Back</button>

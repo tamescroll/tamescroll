@@ -13,6 +13,7 @@ use serde::Serialize;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 mod appupdate;
+mod kids;
 mod ota;
 mod screens;
 mod rules;
@@ -1402,6 +1403,51 @@ pub extern "system" fn Java_app_tamescroll_client_MainActivity_nativeSyntheticRe
     }
 }
 
+/// Kids mode, asked by MainActivity for every main-frame page: "" or the
+/// launcher query that explains the block. `secs` above zero also counts
+/// that much time on the page.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_app_tamescroll_client_MainActivity_nativeKids<'a>(
+    mut env: jni::JNIEnv<'a>,
+    _class: jni::objects::JClass<'a>,
+    url: jni::objects::JString<'a>,
+    secs: jni::sys::jint,
+) -> jni::sys::jstring {
+    let answer = env.get_string(&url).ok().map(String::from).and_then(|u| {
+        std::panic::catch_unwind(|| {
+            let block = if secs > 0 { kids::tick(&u, secs as u32) } else { kids::verdict(&u) };
+            block.map(|b| kids::blocked_query(b, &u))
+        })
+        .unwrap_or(None)
+    });
+    env.new_string(answer.unwrap_or_default())
+        .map_or(std::ptr::null_mut(), |s| s.into_raw())
+}
+
+/// Kids mode's clock on iPhone. iOS suspends the whole app when it leaves
+/// the screen, so this thread only runs while someone is looking; the
+/// tick's own cap covers the gap when it wakes.
+#[cfg(target_os = "ios")]
+fn watch_kids(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut last = std::time::Instant::now();
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            let secs = last.elapsed().as_secs() as u32;
+            last = std::time::Instant::now();
+            let Some(main) = app.get_webview_window("main") else { continue };
+            let Ok(url) = main.url() else { continue };
+            if let Some(block) = kids::tick(url.as_str(), secs) {
+                let home = kids::blocked_query(block, url.as_str());
+                if let Ok(target) = format!("tauri://localhost/{home}").parse() {
+                    let _ = main.navigate(target);
+                }
+            }
+        }
+    });
+}
+
 /// Rebuilds engine + surfaces from the current rule set (embedded +
 /// OTA overrides). Called by ota.rs after a verified refresh; new page
 /// loads pick the new data up immediately, already-rendered pages keep
@@ -1444,6 +1490,12 @@ pub(crate) fn link_host_belongs(platform: &str, host: &str) -> bool {
         "pinterest" => matches!(h.as_str(), "pinterest.com" | "www.pinterest.com"),
         _ => false,
     }
+}
+
+/// The bare host of the platform a link host opens in: youtu.be is
+/// youtube.com, twitter.com is x.com. Kids mode approves sites by it.
+pub(crate) fn site_root_for_link_host(host: &str) -> Option<&'static str> {
+    PLATFORMS.iter().find(|p| link_host_belongs(p.id, host)).map(|p| platform_root(p.url))
 }
 
 /// THE iOS DOOR IN (#16). iPhone lets no app claim youtube.com links, so
@@ -2134,7 +2186,6 @@ fn injection_script(css: &str, scriptlets: &str, scoped: bool) -> String {
 
 /// Root domain a platform's rules key on: the platform URL's host minus
 /// a leading `www.` — `youtube.com`, `reddit.com`, `x.com`.
-#[cfg_attr(not(mobile), allow(dead_code))]
 fn platform_root(url: &str) -> &str {
     let host = url
         .split("://")
@@ -2466,6 +2517,15 @@ fn injection_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
         // Started raced document creation — the style-id guard makes the
         // second eval a no-op.
         .on_page_load(|webview, payload| {
+            // Kids mode on iPhone. Android asks sooner, from MainActivity.
+            #[cfg(target_os = "ios")]
+            if let Some(block) = kids::verdict(payload.url().as_str()) {
+                let home = kids::blocked_query(block, payload.url().as_str());
+                if let Ok(url) = format!("tauri://localhost/{home}").parse() {
+                    let _ = webview.navigate(url);
+                }
+                return;
+            }
             // Rules first (scriptlets want to beat page scripts), gaze
             // second. Both guarded, both eval at Started and Finished —
             // see the CSP note above page_load_gaze_script for why the
@@ -2690,6 +2750,7 @@ async fn open_address(
     shown_map: Option<HashMap<String, Vec<String>>>,
 ) -> Result<(), String> {
     let url = resolve_address(&input).ok_or_else(|| "nothing to open".to_string())?;
+    kids::may_open(url.as_str())?;
     set_gaze_state(&mode);
     set_blur_px(strength);
     set_user_gender_state(&gender);
@@ -2769,6 +2830,7 @@ async fn open_platform(
         .filter(|u| matches!(u.scheme(), "https" | "http"))
         .filter(|u| link_host_belongs(platform.id, u.host_str().unwrap_or("")))
         .map(|u| canonical_link_url(platform.id, u));
+    kids::may_open(platform.url)?;
 
     #[cfg(debug_assertions)]
     eprintln!("open_platform id={id}");
@@ -2961,6 +3023,12 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            // Kids mode's rules, before the launcher can open a page.
+            if let Ok(dir) = app.path().app_data_dir() {
+                kids::init(dir);
+            }
+            #[cfg(target_os = "ios")]
+            watch_kids(app.handle().clone());
             // Rules OTA: restore the cached rule set, then keep it fresh
             // (launch + every 24h, silent). Off the main thread — init
             // does disk IO and its loop does network.
@@ -2993,7 +3061,13 @@ pub fn run() {
             screens_ready,
             screens_status,
             app_update_check,
-            should_block_request
+            should_block_request,
+            kids::kids_status,
+            kids::kids_unlock,
+            kids::kids_lock,
+            kids::kids_set_pin,
+            kids::kids_configure,
+            kids::kids_extend
         ])
         .build(context)
         .expect("error while building tamescroll")

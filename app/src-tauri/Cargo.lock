@@ -90,6 +90,7 @@ dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
  "jni",
+ "libc",
  "serde",
  "serde_json",
  "sha2",
