@@ -3964,7 +3964,7 @@ mod tests {
                 // Scoped on the page attribute since 2026-09-05: the same
                 // grid is the Subscriptions feed and the channel page; and
                 // since 2026-12-13 skips "other" (/playlist pages) too.
-                r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse ytm-rich-grid-renderer"#,
+                r#"html:not([data-ts-page="feed"]):not([data-ts-page="channel"]):not([data-ts-page="other"]) ytm-browse:not(:has(> yt-page-header-renderer)) ytm-rich-grid-renderer"#,
             ),
             (
                 "watch_recs",
@@ -4020,7 +4020,7 @@ mod tests {
         // decides and home_signed_out is still not a switch of its own.
         let on = page_css("https://m.youtube.com/", "youtube", false, &["home".to_string()]);
         assert!(
-            !on.contains("ytm-browse ytm-rich-grid-renderer { display: none"),
+            !on.contains("ytm-browse:not(:has(> yt-page-header-renderer)) ytm-rich-grid-renderer { display: none"),
             "with the Home feed switch on, nothing hides the home grid"
         );
         assert!(
