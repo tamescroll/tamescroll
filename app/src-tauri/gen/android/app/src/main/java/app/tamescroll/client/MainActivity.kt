@@ -1959,6 +1959,55 @@ class MainActivity : TauriActivity() {
     return tamedRoots.any { h == it || h.endsWith(".$it") }
   }
 
+  // Schemes the WebView itself loads; anything else is a link to an app.
+  private val pageSchemes = setOf("http", "https", "about", "data", "blob", "javascript", "file", "content")
+
+  // The apps of the sites we tame, and their own link schemes. A link
+  // into one of these would leave the tamed page for the untamed app, so
+  // it is never launched: its web address (if it carries one) opens here.
+  private val tamedPackages = setOf(
+    "com.google.android.youtube", "com.reddit.frontpage", "com.twitter.android",
+    "com.zhiliaoapp.musically", "com.ss.android.ugc.trill", "com.instagram.android",
+    "com.facebook.katana", "com.facebook.lite", "tv.twitch.android.app",
+    "com.linkedin.android", "com.pinterest",
+  )
+  private val tamedSchemes = setOf(
+    "vnd.youtube", "youtube", "reddit", "twitter", "snssdk1233", "snssdk1180",
+    "instagram", "fb", "twitch", "linkedin", "pinterest",
+  )
+
+  /** Hand a non-web link (see shouldOverrideUrlLoading) to the app that
+   * owns it. Never the app of a tamed site, never a named component, and
+   * only apps that accept links from a browser (CATEGORY_BROWSABLE) --
+   * the same rules Chrome applies to an intent: link. */
+  private fun openOutside(uri: Uri) {
+    val intent = try {
+      if (uri.scheme.equals("intent", ignoreCase = true)) Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
+      else Intent(Intent.ACTION_VIEW, uri)
+    } catch (_: Throwable) { return }
+    intent.addCategory(Intent.CATEGORY_BROWSABLE)
+    intent.component = null
+    intent.selector = null
+    val fallback = intent.getStringExtra("browser_fallback_url")
+      ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    val data = intent.data
+    val dataIsWeb = data?.scheme?.lowercase().let { it == "https" || it == "http" }
+    val tamedApp = (intent.`package` ?: "") in tamedPackages ||
+      (data?.scheme?.lowercase() ?: "") in tamedSchemes ||
+      (dataIsWeb && isTamedHost(data?.host ?: ""))
+    if (tamedApp) {
+      // Stay here: the page's own web address, or its fallback, or nothing.
+      val web = if (dataIsWeb) data.toString() else fallback
+      if (web != null) webView.loadUrl(web)
+      return
+    }
+    // An intent: that only names a web address and no app is a web link.
+    if (dataIsWeb && intent.`package` == null) { webView.loadUrl(data.toString()); return }
+    try { startActivity(intent); return } catch (_: Throwable) {}
+    if (fallback != null) { webView.loadUrl(fallback); return }
+    android.widget.Toast.makeText(this, "No app on this phone opens that link.", android.widget.Toast.LENGTH_SHORT).show()
+  }
+
   private fun setDesktopSite(on: Boolean, reload: Boolean = true) {
     val s = webView.settings
     val mobile = mobileUserAgent ?: s.userAgentString.also { mobileUserAgent = it }
@@ -2419,8 +2468,22 @@ class MainActivity : TauriActivity() {
         return wry.shouldInterceptRequest(view, request)
       }
 
-      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-        wry.shouldOverrideUrlLoading(view, request)
+      // A LINK THAT IS NOT A WEB PAGE (owner report 2026-12-13: "web
+      // page not available" when sharing from YouTube). intent:, whatsapp:,
+      // mailto:, tel:, market: and the like used to go straight to the
+      // WebView, which cannot load them and painted Chromium's "Webpage
+      // not available / ERR_UNKNOWN_URL_SCHEME" page over the site. Such a
+      // link now goes to the app on the phone that owns it -- but only
+      // when the person tapped it in the page itself (a frame or a script
+      // with no tap may never launch an app), and never into the app of a
+      // site we tame (that would walk out of the tamed page). Everything
+      // that IS a web address keeps wry's handling, unchanged.
+      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        val scheme = request.url.scheme?.lowercase()
+        if (scheme == null || scheme in pageSchemes) return wry.shouldOverrideUrlLoading(view, request)
+        if (request.isForMainFrame && request.hasGesture()) openOutside(request.url)
+        return true
+      }
 
       override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
         pageUrlForBlocking = url
