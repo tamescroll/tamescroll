@@ -502,7 +502,7 @@ mod tests {
         assert!(promoted.always_on);
 
         let tiktok = platform_surfaces("tiktok").expect("tiktok should have surfaces");
-        for id in ["foryou", "explore", "swipe", "suggested"] {
+        for id in ["foryou", "explore", "swipe", "related", "suggested"] {
             let s = tiktok
                 .iter()
                 .find(|s| s.id == id)
