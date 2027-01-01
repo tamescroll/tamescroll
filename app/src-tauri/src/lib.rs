@@ -485,7 +485,7 @@ fn with_kill(platform_id: &str, mut shown: Vec<String>, kill: &KillSwitch) -> Ve
 ///   the DESKTOP sites, and their signed-in feeds could not be checked.
 /// - Sign-in pop-ups (login-nags.mjs), checked 2026-11-24 on the emulator
 ///   signed out: Reddit showed none to hide; X's phone pop-up is an
-///   app-store one (rules/x.txt mobile_nags now hides it); Instagram's
+///   app-store one (x-app-dialog.mjs dismisses it); Instagram's
 ///   phone profile has no `main` landmark, so the script's own wall guard
 ///   rightly refuses to act; Facebook did not load. Until one is seen
 ///   working, the app offers no switch that would do nothing.
@@ -565,6 +565,11 @@ fn page_script_ids(platform_id: &str, host: &str, shown: &[String], kill: &KillS
     }
     if platform_id == "instagram" && has(IG_HIDE_AI) {
         out.push(("instagram-ai", "instagram-ai"));
+    }
+    // X's app-store dialog holds the page's scroll until it is dismissed
+    // (rules/x.txt). A nag, so no switch: only the kill list stops this.
+    if platform_id == "x" {
+        out.push(("x-app-dialog", "x-app-dialog"));
     }
     if page_surfaces(platform_id).iter().any(|s| s.id == LOGIN_NAGS_SURFACE) && !has(LOGIN_NAGS_SURFACE) {
         let kill_id: &'static str = match platform_id {
@@ -3495,6 +3500,10 @@ mod tests {
         assert_eq!(page_script_ids("reddit", "old.reddit.com", &["discovery".into()], &none), vec!["old-reddit"]);
         let killed = parse_kill(r#"{"disabledScripts":["reddit-discovery"]}"#);
         assert!(page_script_ids("reddit", "www.reddit.com", &[], &killed).is_empty());
+        // X's app dialog is dismissed on every page, whatever is switched on.
+        assert_eq!(page_script_ids("x", "x.com", &["login_nags".into(), "ads".into()], &none), vec!["x-app-dialog"]);
+        let killed = parse_kill(r#"{"disabledScripts":["x-app-dialog"]}"#);
+        assert!(page_script_ids("x", "x.com", &[], &killed).is_empty());
         // Nothing unconfirmed on mobile web runs or is offered: sign-in
         // pop-ups, LinkedIn's feed.
         // Instagram's reels and following doors (instagram-nav.mjs) run by

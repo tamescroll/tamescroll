@@ -12,6 +12,7 @@ import { startReels as instagramReels, startFollowing as instagramFollowing, sta
 import { start as instagramAi } from './instagram-ai.mjs';
 import { start as linkedinFeed } from './linkedin-feed.mjs';
 import { start as redditDiscovery } from './reddit-discovery.mjs';
+import { start as xAppDialog } from './x-app-dialog.mjs';
 import { toNewReddit } from './old-reddit.mjs';
 import { startStatus } from './hidden-status.mjs';
 import { start as youtubePageKind } from './youtube-page-kind.mjs';
@@ -26,6 +27,7 @@ const SCRIPTS = {
   'linkedin-feed': linkedinFeed,
   'reddit-discovery': redditDiscovery,
   'old-reddit': toNewReddit,
+  'x-app-dialog': xAppDialog,
 };
 
 // Not a switch: the rules scope on it, so it runs whatever cfg.run says.
