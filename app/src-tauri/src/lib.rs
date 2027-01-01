@@ -3501,6 +3501,7 @@ mod tests {
         let killed = parse_kill(r#"{"disabledScripts":["reddit-discovery"]}"#);
         assert!(page_script_ids("reddit", "www.reddit.com", &[], &killed).is_empty());
         // X's app dialog is dismissed on every page, whatever is switched on.
+        assert_eq!(page_script_ids("x", "x.com", &[], &none), vec!["x-app-dialog"]);
         assert_eq!(page_script_ids("x", "x.com", &["login_nags".into(), "ads".into()], &none), vec!["x-app-dialog"]);
         let killed = parse_kill(r#"{"disabledScripts":["x-app-dialog"]}"#);
         assert!(page_script_ids("x", "x.com", &[], &killed).is_empty());
@@ -3529,7 +3530,7 @@ mod tests {
             r#"{"disabledScripts":["instagram-reels","instagram-following","instagram-messages","instagram-ai"]}"#,
         );
         assert!(page_script_ids("instagram", "www.instagram.com", &[], &ig_killed).is_empty());
-        for (id, host) in [("x", "x.com"), ("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
+        for (id, host) in [("facebook", "m.facebook.com"), ("linkedin", "www.linkedin.com"), ("youtube", "m.youtube.com")] {
             assert!(page_script_ids(id, host, &[], &none).is_empty(), "{id}");
         }
         for id in ["x", "instagram", "facebook", "linkedin", "youtube"] {
