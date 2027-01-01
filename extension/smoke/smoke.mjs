@@ -148,7 +148,7 @@ try {
   console.log('welcome page: opened on install, HaramBlur card, Not now remembered');
   // Store packages leave Pinterest out until it has a signed-in pass.
   const STORE_PKG = /store/.test(process.env.TS_EXT_DIR || '');
-  assert.deepEqual(regs.map((r) => r.id).sort(), ['facebook-login-nags', 'instagram-login-nags', 'instagram-suggested', 'linkedin-feed', ...(STORE_PKG ? [] : ['pinterest-login-nags']), 'reddit-discovery', 'reddit-login-nags', 'x-login-nags', 'youtube-autoplay', 'youtube-shorts']);
+  assert.deepEqual(regs.map((r) => r.id).sort(), ['facebook-login-nags', 'instagram-login-nags', 'instagram-suggested', 'linkedin-feed', ...(STORE_PKG ? [] : ['pinterest-login-nags']), 'reddit-discovery', 'reddit-login-nags', 'x-app-dialog', 'x-login-nags', 'youtube-autoplay', 'youtube-shorts']);
 
   const page = await ctx.newPage();
   const display = (sel) => page.$eval(sel, (el) => getComputedStyle(el).display);

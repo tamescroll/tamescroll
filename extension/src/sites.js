@@ -135,6 +135,14 @@ const ALL_SITES = [
         world: 'ISOLATED',
         when: (shown) => !shown.includes('login_nags'),
       },
+      {
+        // The phone page's "Open X" dialog: dismissed, never just hidden
+        // (x.txt says why). A nag, so no switch brings it back.
+        id: 'x-app-dialog',
+        file: 'x-app-dialog.js',
+        world: 'ISOLATED',
+        when: () => true,
+      },
     ],
   },
   {

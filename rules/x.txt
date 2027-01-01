@@ -114,9 +114,15 @@ x.com##[data-testid="primaryColumn"] [data-testid="trend"]
 x.com##aside:has(a[href*="/i/jf/onboarding/web"])
 
 ! Phone pages (the app), signed out: a full-screen "Get the full app
-! experience / Open X" dialog whose one link opens the app store.
-! [live] x.com/NASA in the app, 2026-11-24
-x.com##[role="dialog"]:has(a[href*="launch_app_store=true"])
+! experience / Open X" dialog whose one link opens the app store. NEVER
+! HIDE IT HERE. While it is open X cancels every touchmove and wheel on
+! the document, and only its own Dismiss button ends that, so a hidden
+! dialog is a page that looks normal and cannot be scrolled. Shipped that
+! way 2026-11-24, reported and measured 2027-01-01 (x.com/NASA).
+! app/gaze/src/page/x-app-dialog.mjs presses Dismiss instead; a build
+! without that script shows the dialog with its own button. Further down
+! X opens a second one with no button: its limit for signed-out visitors,
+! left in view.
 
 ! Same rationale as reddit.txt/youtube.txt: intent:// links punt to the
 ! native app; un-hidden ones would land the single Android webview on a

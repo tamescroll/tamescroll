@@ -146,6 +146,7 @@ async function bundle(outdir, { store }) {
       'instagram-suggested': join(here, 'src/instagram-suggested.js'),
       'old-reddit': join(here, 'src/old-reddit.js'),
       'linkedin-feed': join(here, 'src/linkedin-feed.js'),
+      'x-app-dialog': join(here, 'src/x-app-dialog.js'),
       welcome: join(here, 'src/welcome-main.js'),
     },
     outdir,
